@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Budget Tracker</title>
+<style>
+:root{--bg:#f3f5f1;--card:#fff;--ink:#17201a;--mut:#6b756d;--line:#dde3dc;--pos:#127a3d;--neg:#c42b2b;--acc:#17201a;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#111512;--card:#1b211d;--ink:#eef2ee;--mut:#97a39a;--line:#2b342d;--pos:#46d17b;--neg:#ff6b6b;--acc:#eef2ee;color-scheme:dark}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 0 calc(40px + env(safe-area-inset-bottom))}
+#app{max-width:560px;margin:0 auto;padding:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+h2{font-size:15px;margin:0 0 8px}h3{font-size:14px;margin:14px 0 4px;display:flex;justify-content:space-between}
+small,.mut{color:var(--mut);font-size:12px;font-weight:400}
+.snap{padding:20px 14px;text-align:center}
+.big{font-size:clamp(38px,12vw,56px);font-weight:800;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
+.pos{color:var(--pos)}.neg{color:var(--neg)}
+button,select,input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-height:40px}
+button{cursor:pointer;background:var(--acc);color:var(--bg);border:0;font-weight:600}
+button.g{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+button.d{background:var(--neg);color:#fff}
+.r{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.r>input{flex:1;min-width:90px}
+.row{display:flex;align-items:center;gap:10px;padding:10px 4px;border-top:1px solid var(--line)}
+.row .nm{flex:1;display:flex;flex-direction:column}
+.row button{padding:4px 10px;min-height:32px;background:none;color:var(--mut);border:1px solid var(--line)}
+.ck{width:24px;height:24px;border:2px solid var(--mut);border-radius:50%;display:grid;place-items:center;font-size:14px;color:var(--bg)}
+.paid{opacity:.55}.paid .ck{background:var(--pos);border-color:var(--pos)}.paid .nm>span:first-child{text-decoration:line-through}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.chips button{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+td,th{padding:5px 4px;text-align:right;border-top:1px solid var(--line)}td:first-child,th:first-child{text-align:left}
+.sc{overflow-x:auto}
+.warn{padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--neg) 14%,transparent);margin:6px 0}
+.ok{padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--pos) 14%,transparent);margin:6px 0}
+.ban{position:sticky;top:6px;z-index:5;background:var(--ink);color:var(--bg);border-radius:12px;padding:12px;margin-bottom:12px;display:flex;justify-content:space-between;gap:8px}
+.ban button{background:none;color:var(--bg);min-height:0;padding:0 6px}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);width:min(92vw,420px);padding:16px}
+dialog::backdrop{background:#0008}dialog label{display:block;font-size:12px;color:var(--mut);margin:8px 0 2px}dialog input,dialog select{width:100%}
+</style></head><body><div id="app"></div>
+<dialog id="dlg"><div id="dbody"></div></dialog>
+<input type="file" id="imp" accept=".json" hidden>
+<script>
+// ---- Storage: all personal data lives ONLY in this device's browser localStorage. Nothing is in the code. ----
+const K='bt_v1';let S;
+function load(){try{S=JSON.parse(localStorage.getItem(K))}catch(e){}S=S||{salary:0,varBudget:0,cs:[],m:{}}}
+function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){alert('Storage unavailable (private mode?)')}}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>(n<0?'-':'')+'RM '+Math.abs(n).toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2});
+const now=new Date(),cur=now.getFullYear()*12+now.getMonth(),dim=new Date(now.getFullYear(),now.getMonth()+1,0).getDate(),dom=now.getDate();
+const ml=i=>Math.floor(i/12)+'-'+String(i%12+1).padStart(2,'0');
+const lbl=i=>new Date(Math.floor(i/12),i%12,1).toLocaleString('en',{month:'short',year:'2-digit'});
+const Mg=i=>S.m[ml(i)]||{ex:[],paid:{},sp:[]};
+const Mw=i=>S.m[ml(i)]||(S.m[ml(i)]={ex:[],paid:{},sp:[]});
+const GN={K:'Commitment',H:'Debt / instalment',S:'Savings'};
+let H=12,banner='',tA='',tM='',tRes='',eid=null,orig='';
+// ---- Core maths ----
+const inc=i=>S.salary+Mg(i).ex.reduce((a,x)=>a+x.a,0);
+const rem=(c,i)=>c.tenure==null?Infinity:c.start+c.tenure-i;
+const act=(c,i)=>i>=c.start&&rem(c,i)>0;
+const com=i=>S.cs.filter(c=>act(c,i)).reduce((a,c)=>a+c.amt,0);
+const spent=i=>Mg(i).sp.reduce((a,x)=>a+x.a,0);
+const left=()=>inc(cur)-com(cur)-spent(cur); // paid ticks never affect this
+const pace=()=>spent(cur)/dom*dim, base=()=>S.varBudget||pace();
+const proj=i=>i==cur?Math.max(spent(cur),base()):base();
+function sim(n,x){let b=0;return Array.from({length:n},(_,k)=>{const i=cur+k,c=com(i)+(x&&k<x.m?x.a:0),v=proj(i),I=inc(i),net=I-c-v;b+=net;return{i,I,c,v,net,b}})}
+// ---- Advisor (local rules; no data leaves the device) ----
+function advise(x){const s=sim(H,x);const bad=s.filter(r=>r.net<0);return{s,bad}}
+function advisor(){
+ let h='';const {bad}=advise(),dl=dim-dom+1,L=left();
+ h+=bad.length?`<div class=warn>⚠ ${bad.length} upcoming month(s) go negative, first: <b>${lbl(bad[0].i)}</b> (${fmt(bad[0].net)}). Avoid new PayLater/loans.</div>`:`<div class=ok>No negative month in the next ${H} months at current pace.</div>`;
+ h+=L<0?`<div class=warn>You are already ${fmt(-L)} over this month. Pause non-essential spending.</div>`:`<div class=ok>Safe daily spend for the rest of this month: <b>${fmt(L/dl)}</b>/day.</div>`;
+ if(S.varBudget&&spent(cur)>S.varBudget*dom/dim*1.1)h+=`<div class=warn>Daily spending is ahead of your ${fmt(S.varBudget)} budget pace.</div>`;
+ h+=`<h3>Test a new PayLater / loan</h3><div class=r><input id=ta type=number inputmode=decimal placeholder="RM / month" value="${tA}"><input id=tm type=number inputmode=numeric placeholder="Months" value="${tM}"><button onclick="test()">Evaluate</button></div>${tRes}`;
+ return h}
+function test(){tA=$('ta').value;tM=$('tm').value;const a=+tA,m=+tM;if(!(a>0&&m>0)){tRes='<div class=warn>Enter amount and months.</div>';return r()}
+ const b=advise().bad.length,w=advise({a,m}),n=w.bad.length,worst=Math.min(...w.s.map(r=>r.net));
+ tRes=n>b?`<div class=warn><b>Hold off.</b> Adding ${fmt(a)} × ${m} mo pushes ${n-b} more month(s) negative (first: ${lbl(w.bad[0].i)}, worst ${fmt(worst)}).</div>`:n>0?`<div class=warn><b>Not advised.</b> Months are already negative; this makes it worse (worst ${fmt(worst)}).</div>`:`<div class=ok><b>Affordable.</b> No month goes negative; tightest month nets ${fmt(worst)}.</div>`;r()}
+// ---- Actions ----
+function tg(id){const p=Mw(cur).paid;p[id]?delete p[id]:p[id]=1;save();r()}
+function addFund(){const n=$('fn').value.trim()||'Extra',a=+$('fa').value;if(!(a>0))return;Mw(cur).ex.push({n,a});save();r()}
+function delFund(k){Mw(cur).ex.splice(k,1);save();r()}
+function logSpend(c,a,n,bn){c=c.trim();Mw(cur).sp.push({d:new Date().toISOString().slice(0,10),c:c[0].toUpperCase()+c.slice(1),a,n:n||''});save();if(bn)banner=`${c} ${fmt(a)} logged. Remaining: <b>${fmt(left())}</b>`;r()}
+function addSpend(c){c=c||$('ec').value;const a=+$('ea').value;if(!c||!(a>0))return;logSpend(c,a,$('en').value,1)}
+function quick(c){const v=prompt(c+' amount (RM)');if(v&&+v>0)logSpend(c,+v,'',1)}
+function delSpend(k){Mw(cur).sp.splice(k,1);save();r()}
+function setSal(){S.salary=+$('sal').value||0;S.varBudget=+$('vb').value||0;save();r()}
+function ed(id){eid=id;const c=S.cs.find(x=>x.id==id)||{name:'',cat:'',grp:'K',amt:'',tenure:null};
+ const rm=id&&rem(c,cur)<Infinity?rem(c,cur):'';orig=String(rm);
+ const cats=[...new Set(S.cs.map(x=>x.cat))].map(x=>`<option value="${esc(x)}">`).join('');
+ $('dbody').innerHTML=`<h2>${id?'Edit':'Add'} commitment</h2><label>Name</label><input id=dn value="${esc(c.name)}"><label>Category (e.g. Housing, Transport)</label><input id=dc list=cl value="${esc(c.cat)}"><datalist id=cl>${cats}</datalist><label>Type</label><select id=dg>${Object.keys(GN).map(k=>`<option value=${k} ${c.grp==k?'selected':''}>${GN[k]}</option>`).join('')}</select><label>Monthly amount (RM)</label><input id=da type=number inputmode=decimal value="${c.amt}"><label>Tenure in months (blank = ongoing)</label><input id=dt type=number inputmode=numeric value="${c.tenure==null?'':c.tenure}"><label>Months remaining (edit anytime)</label><input id=dr type=number inputmode=numeric value="${rm}"><div class=r style="margin-top:14px"><button onclick="sv()">Save</button><button class=g onclick="dlg.close()">Cancel</button>${id?'<button class=g onclick="settle()">Settle early</button><button class=d onclick="del()">Delete</button>':''}</div>`;$('dlg').showModal()}
+function sv(){const n=$('dn').value.trim(),a=+$('da').value;if(!n||!(a>=0)||$('da').value==='')return alert('Name and amount are required');
+ const t=$('dt').value===''?null:Math.max(0,+$('dt').value),rm=$('dr').value;let c=S.cs.find(x=>x.id==eid);
+ if(!c){c={id:'c'+Date.now(),start:cur};S.cs.push(c)}
+ Object.assign(c,{name:n,cat:$('dc').value.trim()||'General',grp:$('dg').value,amt:a,tenure:t});
+ if(rm!==''&&rm!==orig)c.tenure=cur-c.start+Math.max(0,+rm);
+ save();$('dlg').close();r()}
+function del(){if(confirm('Delete this commitment?')){S.cs=S.cs.filter(x=>x.id!=eid);save();$('dlg').close();r()}}
+function settle(){const c=S.cs.find(x=>x.id==eid);const v=prompt('Early settlement lump sum paid this month (RM). Enter 0 if none — this month\'s instalment is then the last.','0');if(v===null)return;const a=+v||0;
+ if(a>0){c.tenure=cur-c.start;Mw(cur).sp.push({d:new Date().toISOString().slice(0,10),c:'Settlement',a,n:c.name})}else c.tenure=cur-c.start+1;
+ save();$('dlg').close();r()}
+// ---- Export (wife's sheet template) ----
+function csv(){const s=sim(H),cs=S.cs;const q=v=>'"'+String(v).replace(/"/g,'""')+'"';const rows=[];const R=(n,f)=>rows.push([n,...s.map(f)]);
+ rows.push(['PERKARA',...s.map(r=>lbl(r.i))]);
+ rows.push(['PENDAPATAN']);R('Gaji asas',()=>S.salary);
+ const ex=[...new Set(Object.values(S.m).flatMap(m=>m.ex.map(e=>e.n)))];ex.forEach(n=>R(n,r=>Mg(r.i).ex.filter(e=>e.n==n).reduce((a,e)=>a+e.a,0)||''));
+ const sec=(t,g)=>{rows.push([t]);cs.filter(c=>c.grp==g).sort((a,b)=>a.cat.localeCompare(b.cat)).forEach(c=>R(`${c.cat} - ${c.name}`,r=>act(c,r.i)?c.amt:''))};
+ sec('KOMITMEN','K');
+ rows.push(['BELANJA HARIAN']);const sc=[...new Set(Mg(cur).sp.map(e=>e.c))];
+ sc.forEach(c=>R(c,r=>r.i==cur?Mg(cur).sp.filter(e=>e.c==c).reduce((a,e)=>a+e.a,0):''));
+ R('Unjuran belanja harian',r=>+(r.v-spent(r.i)).toFixed(2));
+ sec('HUTANG / ANSURAN','H');sec('SIMPANAN','S');
+ R('JUMLAH PERBELANJAAN',r=>(r.c+r.v).toFixed(2));
+ R('BAKI SELEPAS BELANJA',r=>r.net.toFixed(2));
+ R('BAKI SEPENUHNYA',r=>r.b.toFixed(2));
+ R('PERATUS DARI PENDAPATAN',r=>r.I?((r.c+r.v)/r.I*100).toFixed(1)+'%':'');
+ R('NOTA / PERINGATAN',r=>r.net<0?'NEGATIF - elak ansuran baharu':'');
+ dl('budget-'+ml(cur)+'.csv',rows.map(x=>x.map(q).join(',')).join('\n'),'text/csv')}
+function dl(name,txt,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type}));a.download=name;a.click()}
+function backup(){dl('budget-backup.json',JSON.stringify(S),'application/json')}
+$('imp').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{S=JSON.parse(rd.result);save();r()}catch(x){alert('Invalid backup file')}};rd.readAsText(f)};
+// ---- Render ----
+function cList(){const p=Mg(cur).paid,g={};S.cs.filter(c=>act(c,cur)).forEach(c=>(g[c.cat]=g[c.cat]||[]).push(c));
+ return Object.keys(g).sort().map(k=>{const L=g[k].sort((a,b)=>(!!p[a.id])-(!!p[b.id])||a.name.localeCompare(b.name));
+ return `<h3>${esc(k)} <small>${L.filter(c=>p[c.id]).length}/${L.length} paid · ${fmt(L.reduce((a,c)=>a+c.amt,0))}</small></h3>`+L.map(c=>{const m=rem(c,cur);return `<div class="row ${p[c.id]?'paid':''}" onclick="tg('${c.id}')"><span class=ck>${p[c.id]?'✓':''}</span><span class=nm><span>${esc(c.name)}</span><small>${GN[c.grp]}${m<Infinity?' · '+m+' mo left':''}</small></span><b>${fmt(c.amt)}</b><button onclick="event.stopPropagation();ed('${c.id}')">Edit</button></div>`}).join('')}).join('')||'<p class=mut>No commitments yet. Tap “Add commitment”.</p>'}
+function r(){const L=left(),I=inc(cur),C=com(cur),V=spent(cur),m=Mg(cur),s=sim(H);
+ const cats={};m.sp.forEach(e=>cats[e.c]=(cats[e.c]||0)+e.a);const qc=[...new Set(['Food','Grocery','Transport','Other',...Object.keys(cats)])];
+ $('app').innerHTML=(banner?`<div class=ban><span>${banner}</span><button onclick="banner='';r()">✕</button></div>`:'')+
+ `<div class="card snap"><div class=mut>Remaining spendable · ${lbl(cur)}</div><div class="big ${L<0?'neg':'pos'}">${fmt(L)}</div><small>${fmt(S.salary)} salary + ${fmt(I-S.salary)} extra − ${fmt(C)} commitments − ${fmt(V)} spent</small></div>
+ <div class=card><h2>Extra funds this month</h2>${m.ex.map((e,k)=>`<div class=row><span class=nm>${esc(e.n)}</span><b>${fmt(e.a)}</b><button onclick="delFund(${k})">Remove</button></div>`).join('')}<div class=r style="margin-top:8px"><input id=fn list=fl placeholder="Claim, Bonus…"><datalist id=fl><option>Claim<option>Bonus<option>Other</datalist><input id=fa type=number inputmode=decimal placeholder="RM"><button onclick="addFund()">Add funds</button></div></div>
+ <div class=card><h2>Commitments</h2>${cList()}<div style="margin-top:12px"><button onclick="ed(null)">Add commitment</button></div></div>
+ <div class=card><h2>Log expense</h2><div class=chips>${qc.map(c=>`<button onclick="quick('${esc(c)}')">${esc(c)}</button>`).join('')}</div><div class=r><input id=ec list=el placeholder="Category"><datalist id=el>${qc.map(c=>`<option>${esc(c)}`).join('')}</datalist><input id=ea type=number inputmode=decimal placeholder="RM"><input id=en placeholder="Note"><button onclick="addSpend()">Log</button></div>
+ <h3>This month by category</h3>${Object.keys(cats).map(c=>`<div class=row><span class=nm>${esc(c)}</span><b>${fmt(cats[c])}</b></div>`).join('')||'<p class=mut>Nothing logged yet.</p>'}
+ <h3>Recent</h3>${m.sp.map((e,k)=>[e,k]).slice(-8).reverse().map(([e,k])=>`<div class=row><span class=nm><span>${esc(e.c)} ${fmt(e.a)}</span><small>${e.d} ${esc(e.n)}</small></span><button onclick="delSpend(${k})">Delete</button></div>`).join('')}</div>
+ <div class=card><h2>AI advisor</h2>${advisor()}</div>
+ <div class=card><h2>Cash-flow forecast</h2><div class=r style="margin-bottom:8px"><select onchange="H=+this.value;r()">${[3,6,12,24].map(n=>`<option ${n==H?'selected':''} value=${n}>${n} months</option>`).join('')}</select></div><div class=sc><table><tr><th>Month<th>Income<th>Commit<th>Daily<th>Net<th>Balance</tr>${s.map(x=>`<tr><td>${lbl(x.i)}<td>${Math.round(x.I)}<td>${Math.round(x.c)}<td>${Math.round(x.v)}<td class="${x.net<0?'neg':'pos'}">${Math.round(x.net)}<td class="${x.b<0?'neg':'pos'}">${Math.round(x.b)}</tr>`).join('')}</table></div><small>Daily spending uses your monthly budget below, or this month's pace if blank.</small></div>
+ <div class=card><h2>Settings &amp; data</h2><div class=r><input id=sal type=number inputmode=decimal placeholder="Base salary" value="${S.salary||''}"><input id=vb type=number inputmode=decimal placeholder="Daily-spend budget / month" value="${S.varBudget||''}"><button onclick="setSal()">Save</button></div><div class=r style="margin-top:10px"><button class=g onclick="csv()">Export report (CSV)</button><button class=g onclick="backup()">Backup</button><button class=g onclick="$('imp').click()">Restore</button></div><small>Data is stored only in this browser on this device.</small></div>`}
+// ---- Shortcut / URL logging: index.html?log=Food&amt=12.5&note=lunch  or  ?fund=Bonus&amt=500 ----
+load();
+const q=new URLSearchParams(location.search);
+if(q.get('amt')&&+q.get('amt')>0){const a=+q.get('amt');
+ if(q.get('log')){logSpend(q.get('log'),a,q.get('note'),1)}
+ else if(q.get('fund')){Mw(cur).ex.push({n:q.get('fund'),a});save();banner=`${esc(q.get('fund'))} ${fmt(a)} added. Remaining: <b>${fmt(left())}</b>`}
+ history.replaceState(null,'',location.pathname)}
+r();
+</script></body></html>
