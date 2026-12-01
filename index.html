@@ -60,13 +60,14 @@ button{font-weight:600;letter-spacing:-.01em;border-radius:14px}button.d{color:v
 nav{background:color-mix(in srgb,var(--card) 80%,transparent)}nav button{font-size:10.5px;font-weight:500}nav button.on{color:var(--acc)}nav svg{stroke-width:1.7}
 nav button.hm{background:linear-gradient(145deg,#ecd29b,#c9a35e);color:#1a1306;box-shadow:0 8px 22px #c9a35e40}
 .pill{background:transparent;color:var(--mut)}
+.nw{white-space:nowrap;text-align:right;padding-left:12px}
 </style></head><body><div id="app"></div>
 <dialog id="dlg"><div id="dbody"></div></dialog>
 <input type="file" id="imp" accept=".json" hidden>
 <script>
 // ---- State. All personal data lives ONLY in this device's localStorage; the code holds none. ----
 let K,S,REG,pend=null,hid=0,banner='',tab='home',H=6,hm=null,fStart=null,pv=false,selCat='',selFund='Salary',selType='K',eid=null,pinCb=null,cur;
-const VER='2026-12-01.8';
+const VER='2026-12-01.9';
 const tick=()=>{const n=new Date();cur=n.getFullYear()*12+n.getMonth()};tick();
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -224,10 +225,10 @@ function adv(a,t,st,e){e=e||est();const z=Math.max(12,st-cur+t),rows=[];let min=
 const GL={risk:'At risk',tight:'Tight',good:'Healthy'};
 function proj(n,st){const e=est(),s0=st==null?cur:st;return Array.from({length:n},(_,k)=>{const i=s0+k;if(i<cur){const I=inc(i);return{i,I,C:com(i),V:spent(i),est:false,has:I>0,net:left(i),past:true}}const b=base(i,e);return{i,I:b.I,C:b.C,V:b.V,est:b.est,has:b.I>0,net:b.net}})}
 function nextOutlook(){const e=est(),b=base(cur+1,e);return{...b,L0:left(cur),e}}
-function nextCard(){const o=nextOutlook();if(!o.I)return'<p class=mut>Add your Salary (Home, + Income) to see next month\'s outlook.</p>';
+function nextCard(){const o=nextOutlook();if(!o.I)return'<p class=mut>Add your Salary (Home, + Income) to see next month.</p>';
  const sh=o.net<0?-o.net:0;
- return `<div class=sc><table class=sm><tr><td>Income ${o.est?'(salary estimate; claims and bonuses not assumed)':'(entered)'}<td>${fmt(o.I)}</tr><tr><td>Bills &amp; instalments (exact)<td>−${fmt(o.C)}</tr><tr><th>Left before any spending<th class="${o.net<0?'neg':'pos'}">${fmt(o.net)}</tr><tr><td>Remaining this month<td>${fmt(o.L0)}</tr></table></div>`+
- (o.net<0?`<div class=warn>Next month's bills exceed income by ${fmt(sh)}. ${o.L0>=sh?`Set aside at least ${fmt(sh)} from this month's remaining ${fmt(o.L0)} to cover it.`:`This month's remaining ${fmt(Math.max(0,o.L0))} cannot cover it. Avoid new instalments.`}</div>`:`<div class=ok>Next month leaves about ${fmt(o.net)} for spending and savings after bills. ${o.L0>0?`You can keep up to ${fmt(o.L0)} of this month's remaining as savings.`:'Keep this month\'s spending in check.'}</div>`)+'<small>Future spending is not predicted: only salary, bills and instalments are used.</small>'}
+ return `<div class=sc><table class=sm style="table-layout:auto"><tr><td>Income${o.est?' (est.)':''}<td class=nw>${fmt(o.I)}</tr><tr><td>Bills<td class=nw>−${fmt(o.C)}</tr><tr><th>Left next month<th class="nw ${o.net<0?'neg':'pos'}">${fmt(o.net)}</tr><tr><td>Left this month<td class=nw>${fmt(o.L0)}</tr></table></div>`+
+ (o.net<0?`<div class=warn>Short by ${fmt(sh)} next month. ${o.L0>=sh?`Set aside ${fmt(sh)} from this month's ${fmt(o.L0)}.`:'This month\'s balance cannot cover it.'}</div>`:`<div class=ok>About ${fmt(o.net)} left after bills.${o.L0>0?` You can save up to ${fmt(o.L0)} from this month.`:''}</div>`)+`<small>${o.est?'Income is your salary carried forward. ':''}Spending is not predicted.</small>`}
 function advRun(){aA=$('aa').value;aT=$('at').value;aS=+$('as').value;const a=+aA,t=Math.round(+aT);
  if(!(a>0&&t>=1&&t<=480))return alert('Enter a monthly amount and 1 to 480 months');const e=est();if(!(e.ei>0))return alert('Add your Salary first (Home, + Income, choose Salary)');advOut=advHTML(a,t,aS,e);r()}
 function advHTML(a,t,st,e){const A=adv(a,t,st,e),P=A.total,wr=A.rows.find(x=>x.i==A.mi);
