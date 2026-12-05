@@ -83,7 +83,7 @@ button.pk:active{background:var(--fill)}button.pkd{background:none;border:0;colo
 <script>
 // ---- State. All personal data lives ONLY in this device's localStorage; the code holds none. ----
 let K,S,REG,pend=null,hid=0,banner='',tab='home',H=6,hm=null,hB=false,hE=false,bE=false,hbE=false,eE=false,fStart=null,pv=false,selCat='',selFund='Salary',selType='K',eid=null,pinCb=null,cur;
-const VER='2026-12-01.26';
+const VER='2026-12-01.29';
 function payDay(){return (S&&S.pay)||1}
 function periodOf(dt,p){p=p||payDay();return dt.getFullYear()*12+dt.getMonth()-(dt.getDate()<p?1:0)}
 const tick=()=>{cur=periodOf(new Date())};tick();
@@ -112,7 +112,26 @@ function migrate(){if(S.v==2)return;
  S.cs.forEach(c=>{if(c.label==null){c.label=c.name||c.cat||'Item';c.type=c.grp||'K';c.n=c.tenure==null?null:c.tenure;delete c.tenure}});
  Object.values(S.m).forEach(m=>{if(m.snap)m.snap=m.snap.map(x=>({id:x.id,label:x.label||x.name||x.cat,type:x.type||'K',amt:x.amt}));delete m.sal});
  delete S.salary;delete S.varBudget;S.v=2;S.cats=S.cats||[]}
-function load(){try{S=JSON.parse(localStorage.getItem(K))}catch(e){}S=S||{cs:[],m:{},cats:[],v:2};migrate();initLists();tick()}
+function clean(x){
+ const num=(v,d)=>(v===null||v===''||v===undefined||!Number.isFinite(+v))?d:+v,str=(v,n)=>String(v==null?'':v).replace(/[\u0000-\u001f]/g,' ').slice(0,n),list=v=>[...new Set((Array.isArray(v)?v:[]).filter(t=>typeof t=='string'&&t.trim()).map(t=>t.trim().slice(0,40)))];
+ if(!x||typeof x!='object'||Array.isArray(x))x={};
+ x.cs=(Array.isArray(x.cs)?x.cs:[]).filter(c=>c&&typeof c=='object').map((c,k)=>{const old=c.label==null,t=['K','H','S'].includes(c.type)?c.type:(['K','H','S'].includes(c.grp)?c.grp:'K'),nn=old?c.tenure:c.n;
+  return{...c,id:str(c.id||'c'+k+Math.random().toString(36).slice(2,6),40),label:str(c.label==null?(c.name||c.cat||'Item'):c.label,60),type:t,amt:rd(Math.max(0,num(c.amt,0))),start:Math.round(num(c.start,cur)),n:nn==null?null:Math.max(0,Math.round(num(nn,0)))}});
+ const m0=x.m&&typeof x.m=='object'&&!Array.isArray(x.m)?x.m:{};x.m={};
+ Object.keys(m0).forEach(k=>{if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(k)||!m0[k]||typeof m0[k]!='object')return;const m=m0[k],a=v=>(Array.isArray(v)?v:[]).filter(e=>e&&typeof e=='object');
+  const o={ex:a(m.ex).filter(e=>Number.isFinite(+e.a)&&e.a!==null).map(e=>({n:str(e.n||'Other',40),a:rd(+e.a)})),paid:m.paid&&typeof m.paid=='object'&&!Array.isArray(m.paid)?m.paid:{},
+   sp:a(m.sp).filter(e=>Number.isFinite(+e.a)&&e.a!==null).map(e=>({...e,c:str(e.c||'Misc',40),a:rd(+e.a),d:str(e.d,10),t:str(e.t,5),n:str(e.n,120)})),
+   sv:a(m.sv).filter(e=>Number.isFinite(+e.a)&&e.a!==null).map(e=>({...e,n:str(e.n||'Savings',40),a:rd(+e.a),d:str(e.d,10),t:str(e.t,5)}))};
+  if(Array.isArray(m.snap))o.snap=a(m.snap).filter(e=>e.id!=null).map(e=>({...e,id:str(e.id,40),label:str(e.label||e.name||e.cat||'Item',60),type:['K','H','S'].includes(e.type)?e.type:'K',amt:rd(Math.max(0,num(e.amt,0)))}));
+  if(m.sal!=null)o.sal=m.sal;x.m[k]=o});
+ x.cats=list(x.cats);x.fn=Array.isArray(x.fn)?list(x.fn):undefined;x.sn=Array.isArray(x.sn)?list(x.sn):undefined;if(x.fn===undefined)delete x.fn;if(x.sn===undefined)delete x.sn;
+ const b=x.bud&&typeof x.bud=='object'&&!Array.isArray(x.bud)?x.bud:{};x.bud={};Object.keys(b).forEach(k=>{if(Number.isFinite(+b[k])&&b[k]!==null&&+b[k]>0)x.bud[k]=rd(+b[k])});
+ if(x.pay!=null){const p=Math.round(+x.pay);if(Number.isFinite(p)&&p>=1&&p<=28)x.pay=p;else delete x.pay}
+ return x}
+function load(){let raw=null,bad=false;try{raw=localStorage.getItem(K)}catch(e){}
+ try{S=raw==null?null:JSON.parse(raw);if(raw!=null&&(!S||typeof S!='object'||Array.isArray(S))){bad=true;S=null}}catch(e){bad=true;S=null}
+ if(bad){try{localStorage.setItem(K+'_corrupt',raw)}catch(e){}banner='Saved data could not be read. A copy was kept on this device.'}
+ S=clean(S);if(!S.v&&!S.salary&&!S.cs.length&&!Object.keys(S.m).length)S.v=2;migrate();initLists();tick()}
 function dropFutureSnaps(){Object.keys(S.m).forEach(k=>{const q=k.split('-'),i=q[0]*12+(+q[1])-1;if(i>cur)delete S.m[k].snap})}
 function save(){try{tick();dropFutureSnaps();Mw(cur).snap=live(cur);localStorage.setItem(K,JSON.stringify(S))}catch(e){alert('Storage unavailable (private mode?)')}}
 // ---- Core maths: remaining = income - commitments - expenses (same formula for every month) ----
@@ -175,7 +194,7 @@ function svMgr(){sheet(`<h2>Edit Savings Types</h2>${S.sn.map((c,k)=>`<div class
 function svRen(k){const n=prompt('Rename',S.sn[k]);if(n===null)return;if(!renSn(k,n))alert('Name is empty or already used..');svMgr()}
 function svDel(k){if(confirm('Delete "'+S.sn[k]+'"? Past entries keep their name.')){delSn(k);svMgr()}}
 function svAdd(){const n=(prompt('New savings name')||'').trim();if(n&&!S.sn.some(x=>x.toLowerCase()==n.toLowerCase())){S.sn.push(n);save()}svMgr()}
-function logSpend(c,a,n,bn){tick();c=c.trim();c=c[0].toUpperCase()+c.slice(1);{const m=S.cats.find(x=>x.toLowerCase()==c.toLowerCase());if(m)c=m;else S.cats.push(c)}Mw(cur).sp.push({d:localDate(),t:localTime(),c,a,n:n||''});save();if(bn){const cl=catLeft(c);banner=`${esc(c)} ${fmt(a)} logged. Remaining: <b>${fmt(left(cur))}</b>${cl!==null?` · ${esc(c)} budget: <b>${fmt(cl)}</b> left`:''}`}r()}
+function logSpend(c,a,n,bn){tick();c=String(c||'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,40);if(!c)return;n=String(n||'').replace(/[\u0000-\u001f]/g,' ').slice(0,120);c=c[0].toUpperCase()+c.slice(1);{const m=S.cats.find(x=>x.toLowerCase()==c.toLowerCase());if(m)c=m;else S.cats.push(c)}Mw(cur).sp.push({d:localDate(),t:localTime(),c,a,n:n||''});save();if(bn){const cl=catLeft(c);banner=`${esc(c)} ${fmt(a)} logged. Remaining: <b>${fmt(left(cur))}</b>${cl!==null?` · ${esc(c)} budget: <b>${fmt(cl)}</b> left`:''}`}r()}
 function delSpend(k){Mw(cur).sp.splice(k,1);save();r()}
 function delFund(i,k){Mw(i).ex.splice(k,1);save();r()}
 function pickCat(c){c=(c||'').trim();if(!c)return;if(!cats().includes(c)){S.cats=[...(S.cats||[]),c];save();expSheet(c);return}selCat=c;document.querySelectorAll('#cr button').forEach(b=>b.classList.toggle('on',b.textContent==c))}
@@ -246,7 +265,7 @@ function repModel(y){
  for(let j=1;j<=4;j++){const rr=r+j,tx=notes[j-1];add(rr,2,'e',0,{fill:'FFF9E9'});add(rr,3,tx?'s':'e',tx||0,{fill:'FFF9E9',h:'left'});for(let c=4;c<=14;c++)add(rr,c,'e',0,{fill:'FFF9E9'});merges.push('C'+rr+':N'+rr)}
  return{y,cells,merges,ht,last:r+4,tot:{inc:T.inc,K:T.K,BH:T.BH,H:T.H,S:T.S,per,baki,full,pct},rows:R,notes}}
 // ---- minimal xlsx writer (no libraries) ----
-const xe=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const xe=s=>String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 function crc32(u){if(!crc32.t){crc32.t=[];for(let n=0,c;n<256;n++){c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;crc32.t[n]=c>>>0}}let c=-1;for(let i=0;i<u.length;i++)c=crc32.t[(c^u[i])&255]^(c>>>8);return(c^-1)>>>0}
 function zipFiles(files){const en=new TextEncoder(),parts=[],cen=[],w2=v=>[v&255,v>>8&255],w4=v=>[v&255,v>>8&255,v>>16&255,v>>>24&255];let off=0;
  files.forEach(([name,txt])=>{const nb=en.encode(name),d=en.encode(txt),c=crc32(d);
@@ -293,7 +312,7 @@ async function backup(){const txt=backupJSON(),name=backupName();let ok=true;
  try{const f=new File([txt],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});else dl(name,txt,'application/json')}catch(e){ok=e.name!='AbortError';if(ok)dl(name,txt,'application/json')}
  if(ok){REG.lastBackup=Date.now();saveReg();r()}}
 function restoreData(j){
- if(j&&j.v==2&&j.reg&&j.data){Object.keys(localStorage).filter(k=>k.startsWith('bt_')).forEach(k=>localStorage.removeItem(k));REG=j.reg;Object.keys(j.data).forEach(id=>localStorage.setItem('bt_d_'+id,JSON.stringify(j.data[id])));saveReg();boot();return true}
+ if(j&&j.v==2&&j.reg&&Array.isArray(j.reg.list)&&j.reg.list.length&&j.reg.list.every(x=>x&&typeof x.id=='string')&&j.data&&typeof j.data=='object'){if(!j.reg.list.find(x=>x.id==j.reg.active))j.reg.active=j.reg.list[0].id;Object.keys(localStorage).filter(k=>k.startsWith('bt_')).forEach(k=>localStorage.removeItem(k));REG=j.reg;Object.keys(j.data).forEach(id=>localStorage.setItem('bt_d_'+id,JSON.stringify(j.data[id])));saveReg();boot();return true}
  if(j&&j.cs){S=j;migrate();initLists();save();r();return true}
  return false}
 $('imp').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const rd2=new FileReader();rd2.onload=()=>{try{const j=JSON.parse(rd2.result);if(!confirm('Restore this backup? It replaces the data on this device.'))return;if(!restoreData(j))alert('Not a valid backup file.')}catch(x){alert('Invalid backup file.')}};rd2.readAsText(f)};
@@ -396,10 +415,10 @@ const TN={act:'Spending',bills:'Bills',home:'Home',plan:'Forecast',more:'More'};
 function r(){tick();pg(tab);const v={home:vHome,bills:vBills,act:vAct,plan:vPlan,more:vMore}[tab]();
  $('app').innerHTML=(banner?`<div class=ban><span>${banner}</span><button onclick="banner='';r()">✕</button></div>`:'')+`<header style="display:flex;justify-content:space-between;align-items:flex-start"><div><span class=pill><svg viewBox="0 0 24 24" style="width:12px;height:12px;vertical-align:-1px;margin-right:4px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"/></svg>${esc(pr().name)}</span><h1>${TN[tab]}</h1></div><button class=ic onclick="recalc()" aria-label="Recalculate"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></button></header>`+v+`<nav>${Object.keys(IC).map(k=>`<button class="${k==tab?'on':''}" onclick="go('${k}')" aria-label="${TN[k]}"><svg viewBox="0 0 24 24"${k=='plan'?' style="fill:none;stroke-width:2.4;stroke-linecap:round"':''}><path fill-rule="evenodd" d="${IC[k]}"/></svg><span>${TN[k]}</span></button>`).join('')}</nav>`}
 // ---- PIN (4 boxes, number pad), profiles, auto-lock ----
-const RK='bt_reg';
+const RK='bt_reg',uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 function saveReg(){try{localStorage.setItem(RK,JSON.stringify(REG))}catch(e){alert('Storage unavailable')}}
 function loadReg(){try{REG=JSON.parse(localStorage.getItem(RK))}catch(e){}
- if(!REG||!REG.list||!REG.list.length){const id='p'+Date.now();REG={list:[{id,name:'Main',pin:null}],active:id};try{const o=localStorage.getItem('bt_v1');if(o){localStorage.setItem('bt_d_'+id,o);localStorage.removeItem('bt_v1')}}catch(e){}saveReg()}
+ if(!REG||!REG.list||!REG.list.length){const id=uid('p');REG={list:[{id,name:'Main',pin:null}],active:id};try{const o=localStorage.getItem('bt_v1');if(o){localStorage.setItem('bt_d_'+id,o);localStorage.removeItem('bt_v1')}}catch(e){}saveReg()}
  if(!REG.list.find(x=>x.id==REG.active))REG.active=REG.list[0].id}
 function pr(){return REG.list.find(x=>x.id==REG.active)}
 async function hp(pin,id){const b=new TextEncoder().encode(id+':'+pin);if(window.crypto&&crypto.subtle){const h=await crypto.subtle.digest('SHA-256',b);return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('')}return btoa(id+pin)}
@@ -408,22 +427,22 @@ const pinHTML=sh=>{pbuf='';return `<div class="pdots${sh?' shake':''}" id=pd><i>
 function pdraw(){document.querySelectorAll('#pd i').forEach((b,k)=>b.className=k<pbuf.length?'f':'')}
 function pk(n){if(pbuf.length>=4)return;pbuf+=n;pdraw();if(pbuf.length==4&&pinCb){const f=pinCb,v=pbuf;pinCb=null;setTimeout(()=>f(v),140)}}
 function pkd(){pbuf=pbuf.slice(0,-1);pdraw()}
-function askPin(t){return new Promise(res=>{sheet(`<h2 style="justify-content:center">${t}</h2>${pinHTML()}<div class=r style="justify-content:center"><button class=g id=pc>Cancel</button></div>`);$('dlg').classList.add('top');pinCb=v=>{$('dlg').close();res(v)};$('pc').onclick=()=>{pinCb=null;$('dlg').close();res(null)};setTimeout(()=>{const e=$('pin');e&&e.focus()},150)})}
+function askPin(t){return new Promise(res=>{sheet(`<h2 style="justify-content:center">${t}</h2>${pinHTML()}<div class=r style="justify-content:center"><button class=g id=pc>Cancel</button></div>`);$('dlg').classList.add('top');pinCb=v=>{$('dlg').close();res(v)};$('pc').onclick=()=>{pinCb=null;$('dlg').close();res(null)};})}
 function boot(){$('dlg').open&&$('dlg').close();pr().pin?lockScreen():openApp()}
-function openApp(){K='bt_d_'+REG.active;load();applyPend();r()}
+function openApp(){K='bt_d_'+REG.active;load();try{applyPend()}catch(e){}r()}
 function lockProfiles(){sheet(`<h2>Choose Profile</h2>${REG.list.map(x=>`<button class=g style="width:100%;margin:4px 0" onclick="dlg.close();swProf('${x.id}')">${esc(x.name)}${x.id==REG.active?' ✓':''}</button>`).join('')}`)}
-function lockScreen(msg){pg('home');const p=pr(),h=new Date().getHours(),g=h<12?'Good morning':h<18?'Good afternoon':'Good evening',multi=REG.list.length>1;
+function lockScreen(msg){pg('home');banner='';const p=pr(),h=new Date().getHours(),g=h<12?'Good morning':h<18?'Good afternoon':'Good evening',multi=REG.list.length>1;
  $('app').innerHTML=`<div class=lock><div class=lk-ico><svg viewBox="0 0 64 64" width=44 height=44><rect x=15 y=8 width=34 height=22 rx=6 fill="#3FD6A2"/><rect x=10 y=17 width=44 height=22 rx=7 fill="#F2656F"/><path d="M6 31h16c4 0 5 6 10 6s6-6 10-6h16a2 2 0 0 1 2 2v17a7 7 0 0 1-7 7H11a7 7 0 0 1-7-7V33a2 2 0 0 1 2-2z" fill="#3A5FC0"/><path d="M32 41v10" stroke="#F4E3AA" stroke-width="3" stroke-linecap="round"/></svg></div><h1>Budget Tracker</h1><p class=lk-sub>${g}</p><button class=lk-prof ${multi?'onclick="lockProfiles()"':'style="pointer-events:none"'}><i>${esc((p.name[0]||'?').toUpperCase())}</i>${esc(p.name)}${multi?' <small>▾</small>':''}</button>${pinHTML(!!msg)}<div class=lk-msg>${msg?esc(msg):'Enter PIN'}</div><div class=lk-foot><button onclick="forgot()">Forgot PIN?</button></div></div>`;pinCb=tryPin}
 async function tryPin(v){const p=pr();(await hp(v,p.id))==p.pin?openApp():lockScreen('Wrong PIN')}
 function forgot(){if(confirm('Without the PIN the only way in is to erase this profile and all its data. Erase it?'))delProfile(REG.active)}
 function swProf(id){REG.active=id;saveReg();boot()}
-function addProf(){const n=(prompt('New profile name')||'').trim();if(!n)return;const id='p'+Date.now();REG.list.push({id,name:n,pin:null});REG.active=id;saveReg();openApp()}
+function addProf(){const n=(prompt('New profile name')||'').trim();if(!n)return;const id=uid('p');REG.list.push({id,name:n,pin:null});REG.active=id;saveReg();openApp()}
 async function needPin(){const p=pr();if(!p.pin)return true;const v=await askPin('Enter PIN');return v!==null&&(await hp(v,p.id))==p.pin}
 async function setPin(){const p=pr();if(p.pin&&!await needPin())return;const a=await askPin('Enter New PIN');if(a===null)return;const b=await askPin('Confirm PIN');if(b===null)return;if(a!==b)return alert('PINs did not match');p.pin=await hp(a,p.id);saveReg();r()}
 async function removePin(){if(!await needPin())return;pr().pin=null;saveReg();r()}
 async function wipeData(){if(!await needPin())return;if(!confirm('Wipe all data in this profile? Back up first. This cannot be undone.'))return;S={cs:[],m:{},cats:[],v:2};initLists();save();r()}
 async function delProf(){if(!await needPin())return;if(!confirm('Delete profile "'+pr().name+'" and all its data? This cannot be undone.'))return;delProfile(REG.active)}
-function delProfile(id){try{localStorage.removeItem('bt_d_'+id)}catch(e){}REG.list=REG.list.filter(x=>x.id!=id);if(!REG.list.length)REG.list.push({id:'p'+Date.now(),name:'Main',pin:null});REG.active=REG.list[0].id;saveReg();boot()}
+function delProfile(id){try{localStorage.removeItem('bt_d_'+id)}catch(e){}REG.list=REG.list.filter(x=>x.id!=id);if(!REG.list.length)REG.list.push({id:uid('p'),name:'Main',pin:null});REG.active=REG.list[0].id;saveReg();boot()}
 async function eraseAll(){if(!await needPin())return;if(!confirm('ERASE EVERYTHING on this device: all profiles, data and PINs?'))return;if(prompt('Type ERASE to confirm')!=='ERASE')return;try{Object.keys(localStorage).filter(k=>k.startsWith('bt_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()}
 ['gesturestart','gesturechange','dblclick'].forEach(t=>document.addEventListener(t,e=>e.preventDefault()));
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hid=Date.now();else if(pr().pin&&hid&&Date.now()-hid>30000)boot()});
