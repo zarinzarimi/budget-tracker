@@ -44,6 +44,11 @@ nav{position:fixed;bottom:max(8px,calc(env(safe-area-inset-bottom) - 14px));left
 nav button{flex:1;height:62px;min-height:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:999px;background:none;color:#EDEEF2;font-size:11px;font-weight:500}
 nav button svg{width:26px;height:26px;fill:currentColor;stroke:currentColor;stroke-width:1.2;stroke-linejoin:round}
 nav button span{display:block;line-height:1}
+nav button.pop path{stroke-dasharray:1 3;animation:trace .75s cubic-bezier(.4,.1,.2,1) both}
+nav button.pop span{animation:lbl .75s ease}
+@keyframes lbl{0%{opacity:.3}100%{opacity:1}}
+@keyframes trace{0%{stroke-dashoffset:1.1;fill-opacity:0}55%{fill-opacity:0}100%{stroke-dashoffset:0;fill-opacity:1}}
+@media (prefers-reduced-motion:reduce){nav button.pop path,nav button.pop span{animation:none}}
 nav button.on{background:color-mix(in srgb,var(--ac) 20%,#000);color:var(--at)}
 dialog{border:1px solid var(--line);border-radius:24px 24px 0 0;background:#0B0C10;color:var(--ink);width:min(100%,560px);max-width:none;margin:auto auto 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto}
 dialog::backdrop{background:#000b}dialog label{display:block;font-size:12px;color:var(--mut);margin:10px 0 3px}dialog input,dialog select{width:100%}
@@ -83,7 +88,7 @@ button.pk:active{background:var(--fill)}button.pkd{background:none;border:0;colo
 <script>
 // ---- State. All personal data lives ONLY in this device's localStorage; the code holds none. ----
 let K,S,REG,pend=null,hid=0,banner='',tab='home',H=6,hm=null,hB=false,hE=false,bE=false,hbE=false,eE=false,fStart=null,pv=false,selCat='',selFund='Salary',selType='K',eid=null,pinCb=null,cur;
-const VER='2026-12-01.36';
+const VER='2026-12-01.39';
 function payDay(){return (S&&S.pay)||1}
 function periodOf(dt,p){p=p||payDay();return dt.getFullYear()*12+dt.getMonth()-(dt.getDate()<p?1:0)}
 const tick=()=>{const n=periodOf(new Date());if(S&&S.early!=null&&S.early<=n)delete S.early;cur=S&&S.early!=null?S.early:n};tick();
@@ -200,10 +205,10 @@ function incSheet(){sheet(`<h2>Edit Income Types</h2><p><small>Salary is locked.
 function renFnUI(k){const n=prompt('Rename income type',S.fn[k]);if(n===null)return;if(!renFn(k,n))alert('Name is empty, reserved or already used');incSheet()}
 function delFnUI(k){if(confirm('Delete "'+S.fn[k]+'" from the list? Past entries keep their name.')){delFn(k);incSheet()}}
 function addFnUI(){const n=(prompt('New income type')||'').trim();if(n&&n.toLowerCase()!='salary'&&!S.fn.some(x=>x.toLowerCase()==n.toLowerCase())){S.fn.push(n);save()}incSheet()}
-function go(t){tab=t;r();scrollTo(0,0)}
+let navAnim='';
+function go(t){tab=t;navAnim=t;r();scrollTo(0,0)}
 function sheet(h){$('dlg').classList.remove('top');$('dbody').innerHTML=h;$('dlg').showModal()}
-let swT=0;
-function tg(id,v){if(Date.now()-swT<500)return;const p=Mw(v==null?cur:v).paid;p[id]?delete p[id]:p[id]=1;save();r()}
+function tg(id,v){const p=Mw(v==null?cur:v).paid;p[id]?delete p[id]:p[id]=1;save();r()}
 function regroup(){const all=[],sg=[];Object.values(S.m).forEach(m=>{all.push(...m.sp);m.sp=[];sg.push(...(m.sv||[]));m.sv=[]});
  const ix=e=>{const q=/^(\d{4})-(\d{2})-(\d{2})$/.exec(e.d||'');return q?periodOf(new Date(+q[1],+q[2]-1,+q[3])):cur};
  all.forEach(e=>Mw(ix(e)).sp.push(e));sg.forEach(e=>Mw(ix(e)).sv.push(e));
@@ -403,23 +408,25 @@ function chart(){const n=H,all=proj(n,fStart),f=all.filter(x=>x.has);if(!f.lengt
   return o+`<text x=${X(k)} y=${Hh-Math.max(x.I,x.C+x.V)*sc-4} font-size=${fs} text-anchor=middle style="fill:${x.net<0?'var(--neg)':'var(--ink)'}">${kf(x.net)}${x.est?'*':''}</text>`};
  const M=miles(),lg=(c,t)=>`<span style="color:${c}">■</span> ${t}`;
  return `<svg viewBox="0 0 ${W} ${Hh+22}" style="width:100%"><line x1=${p} x2=${W-p} y1=${Hh} y2=${Hh} style="stroke:var(--line)"/>${all.map(bar).join('')}${all.map((x,k)=>`<text x=${X(k)} y=${Hh+15} font-size=${n>6?9:11} text-anchor=middle style="fill:var(--mut)">${lbl(x.i).split(' ')[0]}</text>`).join('')}</svg><small>${lg('var(--blu)','Bills')} &nbsp;${lg('var(--org)','Spent')} &nbsp;${lg('var(--pos)','Left')} &nbsp;${lg('var(--neg)','Over')} &nbsp;· * estimate</small>${M.length?`<div style="font-size:12px;margin-top:6px;color:var(--mut)">${M.map(m=>`<div>• ${m}</div>`).join('')}</div>`:''}`}
-(function(){let x0=0,y0=0,el=null;const a=document.getElementById('app');
-a.addEventListener('touchstart',e=>{const t=e.touches[0];el=e.target.closest&&e.target.closest('.row[data-id]');x0=t.clientX;y0=t.clientY;if(x0<28||x0>innerWidth-28)el=null},{passive:true});
-a.addEventListener('touchend',e=>{if(!el)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0,id=el.dataset.id,v=+el.dataset.v;el=null;
- if(Math.abs(dx)<80||Math.abs(dx)<2.2*Math.abs(dy))return;swT=Date.now();if(dx>0){const p=Mw(v).paid;p[id]?delete p[id]:p[id]=1;save();r()}else ed(id)},{passive:true})})();
 const vi=()=>pv?cur-1:cur;
 const viewSeg=()=>`<div class=seg style="margin-bottom:12px"><button class="${pv?'on':''}" onclick="pv=true;r()">${lbl(cur-1)} · Previous</button><button class="${pv?'':'on'}" onclick="pv=false;r()">${lbl(cur)} · Current</button></div>`;
+const CPAL=['#64C5FC','#628DEC','#E4C3EA','#B7CAFA','#4854B7','#3A86EB'];
+function catParts(o,V){const ks=Object.keys(o).filter(k=>o[k]>0).sort((a,b)=>o[b]-o[a]),top=ks.slice(0,5).map((k,i)=>({v:o[k],c:CPAL[i],t:k})),rest=rd(ks.slice(5).reduce((a,k)=>a+o[k],0));if(rest>0)top.push({v:rest,c:CPAL[5],t:'Others'});return top}
+function donut(parts,mid){const P=parts.filter(x=>x.v>0),T=P.reduce((a,x)=>a+x.v,0),R=38,Cc=2*Math.PI*R;let off=0;
+ const seg=T?P.map(x=>{const l=x.v/T*Cc,o=`<circle cx=50 cy=50 r=${R} fill=none stroke-width=11 stroke="${x.c}" stroke-dasharray="${Math.max(0,l-1.5).toFixed(2)} ${(Cc-Math.max(0,l-1.5)).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 50 50)"/>`;off+=l;return o}).join(''):'';
+ return `<div style="display:flex;align-items:center;gap:16px"><div style="position:relative;width:128px;flex:none"><svg viewBox="0 0 100 100" style="width:100%"><circle cx=50 cy=50 r=${R} fill=none stroke-width=11 style="stroke:var(--line)"/>${seg}</svg><div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.25">${mid}</div></div><div style="flex:1;min-width:0">${P.length?P.map(x=>`<div style="display:flex;align-items:center;gap:8px;padding:4px 0;font-size:13px"><i style="width:9px;height:9px;border-radius:50%;background:${x.c};flex:none"></i><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.t)}</span><b style="font-weight:600">${fmt0(x.v)}</b><small style="width:34px;text-align:right">${Math.round(x.v/T*100)}%</small></div>`).join(''):'<small>Nothing to show yet.</small>'}</div></div>`}
 function vHome(){const v=vi(),V=spent(v),C=com(v),G=saved(v),L=left(v),m=Mg(v),its=items(v),neg=pv?null:fc(12).slice(1).find(x=>x.has&&x.net<0),old=!REG.lastBackup||Date.now()-REG.lastBackup>14*864e5,o=cm(),B=S.bud||{};
  const bl=its.slice().sort((a,b)=>b.amt-a.amt||a.label.localeCompare(b.label)),unp=bl.filter(c=>!m.paid[c.id]),pd=its.length-unp.length,pa=rd(its.filter(c=>m.paid[c.id]).reduce((a,c)=>a+c.amt,0)),nx=pv?null:nextOutlook(),top=catOrder(Object.keys(o),o,B).slice(0,3);
  const row=c=>`<div class=row onclick="go('bills')"><span class=ck></span><span class=nm><span>${esc(c.label)}</span><small>${GN[c.type]}</small></span><b>${fmt(c.amt)}</b></div>`;
  return viewSeg()+earlyBar()+`<div class=hero><small>Remaining Spendable · ${lbl(v)}${pv?' · Previous':''}</small><div class="big ${L<0?'neg':'pos'}">${fmt(L)}</div>${rng(v)?`<small>${rng(v)}</small><br>`:''}${!inc(v)&&!pv?'<small>Add your salary in <a onclick="go(\'plan\')">Forecast</a></small>':''}</div>
  <div class=tiles><div><small>Commitments</small><b>${fmt(comN(v))}</b></div><div><small>Spent</small><b>${fmt(V)}</b></div><div><small>Savings</small><b>${fmt(savTot(v))}</b></div></div>
- ${pv?`<div class=ok style="margin-bottom:12px">Previous cycle, read-only. Manage bills on the Bills tab.</div>`:`<div class=r2><button onclick="expSheet()">+ Expense</button><button class=g onclick="svSheet()">+ Savings</button></div><div class=chips id=qa style="margin:-4px 0 12px">${PIN3.filter(c=>cats().includes(c)).map(c=>`<button onclick="expSheet(this.textContent)">${esc(c)}</button>`).join('')}</div>`}
+ ${pv?`<div class=ok style="margin-bottom:12px">Previous cycle, read-only. Manage bills on the Bills tab.</div>`:''}
  ${!pv&&L<0?`<div class=warn>Over budget by ${fmt(-L)}.</div>`:''}${neg?`<div class=warn>${lbl(neg.i)} forecast is negative (${fmt(neg.net)}). <a onclick="go('plan')">View Forecast</a></div>`:''}
  ${!pv&&old&&S.cs.length?`<div class=warn>Back up your data. <a onclick="go('more')">Open Backup</a></div>`:''}
  ${vbPending()?`<div class=warn>PayLater amounts for ${lbl(cur)} not entered. <a onclick="vbOpen()">Add Now</a></div>`:''}
- <div class=card><h2>Bills <small>${pd}/${its.length} paid · ${fmt0(pa)} of ${fmt0(C)}</small></h2>${its.length?`<div class=cb style="margin-bottom:4px"><i style="width:${C?pa/C*100:0}%"></i></div>`:''}${(hbE?unp:unp.slice(0,3)).map(row).join('')||`<p class=mut style="margin:10px 0 0">${its.length?'All bills paid.':'No bills yet.'}</p>`}${unp.length>3?`<button class=g onclick="hbE=!hbE;r()" style="width:100%;margin-top:8px;min-height:36px">${hbE?'Show Less':'Show All '+unp.length+' Unpaid'}</button>`:''}<p style="margin:10px 0 0"><a onclick="go('bills')">Manage Bills →</a></p></div>
- ${V?`<div class=card><h2>Spending <small>${fmt(V)}</small></h2>${top.map(c=>catRow(c,o,B,V)).join('')}<p style="margin:10px 0 0"><a onclick="go('act')">All Spending →</a></p></div>`:''}
+ <div class=card><h2>Overview</h2>${donut([{v:comN(v),c:'#628DEC',t:'Bills'},{v:V,c:'#E4C3EA',t:'Spent'},{v:savTot(v),c:'#64C5FC',t:'Savings'},{v:Math.max(0,L),c:'var(--pos)',t:'Left'}],`<small>${L<0?'Over':'Left'}</small><b class="${L<0?'neg':''}" style="font-size:15px">${fmt0(L)}</b>`)}</div>
+ <div class=card onclick="go('bills')"><h2>Bills <small>${pd}/${its.length} paid</small></h2>${its.length?`<div class=cb><i style="width:${C?pa/C*100:0}%"></i></div><p style="margin:8px 0 0"><small>${fmt0(pa)} paid of ${fmt0(C)}</small></p>`:'<p class=mut style="margin:6px 0 0">No bills yet.</p>'}</div>
+ ${V?`<div class=card onclick="go('act')"><h2>Spending <small>${fmt(V)}</small></h2>${donut(catParts(o,V),`<small>Spent</small><b style="font-size:15px">${fmt0(V)}</b>`)}</div>`:''}
  ${nx&&nx.I?`<div class=card onclick="go('plan')" style="display:flex;justify-content:space-between;align-items:center;padding:14px 16px"><span>Next Month<br><small>Left after bills${nx.est?' · Estimate':''}</small></span><b class="${nx.net<0?'neg':'pos'}" style="font-size:18px">${fmt(nx.net)}</b></div>`:''}`}
 function vBills(){const v=vi(),it=items(v),m=Mg(v),pd=it.filter(c=>m.paid[c.id]).length,t=com(v),pt=rd(it.filter(c=>m.paid[c.id]).reduce((a,c)=>a+c.amt,0));
  return viewSeg()+earlyBar()+`<div class=hero><small>Due · ${lbl(v)}${pv?' · Previous':''}</small><div class=big>${fmt(t)}</div><div class=bar><i style="width:${t?pt/t*100:0}%"></i></div><small>${pd}/${it.length} paid · ${fmt0(rd(t-pt))} left to pay</small></div><div class=r2><button onclick="selType='K';ed(null${pv?','+(cur-1):''})">+ Add Bill${pv?' · '+lbl(cur-1):''}</button>${pv?'':'<button class=g onclick="vbOpen()">PayLater Amounts</button>'}</div><div class="card cl" style="padding-top:4px">${cList(v,pv)}${pv?'':upc()}</div>`}
@@ -432,8 +439,8 @@ function catRow(c,o,B,V){const sp=o[c]||0,b=B[c],f=b?Math.min(1,sp/b):(V?sp/V:0)
 const fmt0=n=>(n<0?'-':'')+'RM '+Math.abs(Math.round(n)).toLocaleString('en');
 function vAct(){const o=cm(),V=spent(cur),G=saved(cur),B=S.bud||{},ks=catOrder([...new Set([...Object.keys(o),...Object.keys(B)])],o,B),tb=rd(Object.values(B).reduce((a,b)=>a+b,0)),sb=rd(Object.keys(B).reduce((a,c)=>a+(o[c]||0),0)),sl=Mg(cur).sv||[];
  return `<div class=hero><small>Spent This Cycle</small><div class=big>${fmt(V)}</div>${tb?`<div class=bar><i style="width:${Math.min(100,sb/tb*100)}%;${sb>tb?'background:var(--neg)':''}"></i></div><small>${fmt0(sb)} of ${fmt0(tb)} budget</small>`:''}</div>
- <div class=r2><button onclick="expSheet()">+ Log Expense</button><button class=g onclick="budSheet()">Set Budgets</button></div>
- <div class=card style="padding:14px"><h2 style="margin-bottom:6px">${tb?'Budgets':'By Category'}</h2>${(bE?ks:ks.slice(0,3)).map(c=>catRow(c,o,B,V)).join('')||'<p class=mut>Nothing logged yet.</p>'}${ks.length>3?`<button class=g onclick="bE=!bE;r()" style="width:100%;margin-top:8px;min-height:34px;font-size:13px">${bE?'Show Less':'Show All '+ks.length}</button>`:''}</div>
+ <div class=r2><button onclick="expSheet()">+ Log Expense</button><button class=g onclick="svSheet()">+ Savings</button></div>
+ <div class=card style="padding:14px"><h2 style="margin-bottom:6px">${tb?'Budgets':'By Category'}</h2>${(bE?ks:ks.slice(0,3)).map(c=>catRow(c,o,B,V)).join('')||'<p class=mut>Nothing logged yet.</p>'}${ks.length>3?`<button class=g onclick="bE=!bE;r()" style="width:100%;margin-top:8px;min-height:34px;font-size:13px">${bE?'Show Less':'Show All '+ks.length}</button>`:''}<p style="margin:10px 0 0"><a onclick="budSheet()">Set Budgets</a></p></div>
  <div class=card><h2>This Month's Expenses</h2>${recent(eE?60:5)}${Mg(cur).sp.length>5?`<button class=g onclick="eE=!eE;r()" style="width:100%;margin-top:8px;min-height:36px">${eE?'Show Less':'Show All '+Mg(cur).sp.length}</button>`:''}</div>
  <div class=card><h2>Savings This Cycle <small>${fmt(savTot(cur))}</small></h2>${items(cur).filter(c=>c.type=='S').map(c=>`<div class=row><span class=nm><span>${esc(c.label)} · ${fmt(c.amt)}</span><small>${c.auto?'Auto-detected bill':'Savings bill'}</small></span>${S.cs.some(x=>x.id==c.id)?`<button onclick="unSav('${c.id}')">Not Savings</button>`:''}</div>`).join('')}${sl.map((e,k)=>[e,k]).slice(-5).reverse().map(([e,k])=>`<div class=row><span class=nm><span>${esc(e.n)} · ${fmt(e.a)}</span><small>${esc(e.od||e.d)}${e.t?' '+esc(e.t):''}${e.auto?' · Auto-detected':''}</small></span>${e.auto?`<button onclick="unSavEntry(${k})">Not Savings</button>`:''}<button onclick="delSv(${k})">Delete</button></div>`).join('')}${!sl.length&&!items(cur).some(c=>c.type=='S')?'<p class=mut style="margin:0">Nothing saved yet.</p>':''}<p style="margin:10px 0 0"><a onclick="rulesSheet()">Auto-Detect Rules</a></p></div>
  <div class=card><h2>Month History</h2>${hist()}</div>`}
@@ -480,7 +487,7 @@ function advCard(){return `<div class=card><h2>Loan / PayLater Advisor</h2><div 
 const IC={act:'M4 5h16a2 2 0 0 1 2 2v1H2V7a2 2 0 0 1 2-2zM2 10h20v7a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM5 14h5v2H5z',bills:'M6 2h12a1 1 0 0 1 1 1v19l-3-2-2 2-2-2-2 2-2-2-3 2V3a1 1 0 0 1 1-1zM9 7h6v1.8H9zM9 11h6v1.8H9z',home:'M12 3.2L3 11h2.2v8.3a1 1 0 0 0 1 1h3.8v-5.5h4v5.5h3.8a1 1 0 0 0 1-1V11H21z',plan:'M3 17l6-6 4 4 8-8M15 7h6v6',more:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'};
 const TN={act:'Spending',bills:'Bills',home:'Home',plan:'Forecast',more:'More'};
 function r(){tick();pg(tab);const v={home:vHome,bills:vBills,act:vAct,plan:vPlan,more:vMore}[tab]();
- $('app').innerHTML=(banner?`<div class=ban><span>${banner}</span><button onclick="banner='';r()">✕</button></div>`:'')+`<header style="display:flex;justify-content:space-between;align-items:flex-start"><div><span class=pill><svg viewBox="0 0 24 24" style="width:12px;height:12px;vertical-align:-1px;margin-right:4px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"/></svg>${esc(pr().name)}</span><h1>${TN[tab]}</h1></div><button class=ic onclick="recalc()" aria-label="Recalculate"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></button></header>`+v+`<nav>${Object.keys(IC).map(k=>`<button class="${k==tab?'on':''}" onclick="go('${k}')" aria-label="${TN[k]}"><svg viewBox="0 0 24 24"${k=='plan'?' style="fill:none;stroke-width:2.4;stroke-linecap:round"':''}><path fill-rule="evenodd" d="${IC[k]}"/></svg><span>${TN[k]}</span></button>`).join('')}</nav>`;vbCheck()}
+ $('app').innerHTML=(banner?`<div class=ban><span>${banner}</span><button onclick="banner='';r()">✕</button></div>`:'')+`<header style="display:flex;justify-content:space-between;align-items:flex-start"><div><span class=pill><svg viewBox="0 0 24 24" style="width:12px;height:12px;vertical-align:-1px;margin-right:4px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"/></svg>${esc(pr().name)}</span><h1>${TN[tab]}</h1></div><button class=ic onclick="recalc()" aria-label="Recalculate"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></button></header>`+v+`<nav>${Object.keys(IC).map(k=>`<button class="${k==tab?'on':''}${k==navAnim?' pop':''}" onclick="go('${k}')" aria-label="${TN[k]}"><svg viewBox="0 0 24 24"${k=='plan'?' style="fill:none;stroke-width:2.4;stroke-linecap:round"':''}><path pathLength=1 fill-rule="evenodd" d="${IC[k]}"/></svg><span>${TN[k]}</span></button>`).join('')}</nav>`;navAnim='';vbCheck()}
 // ---- PIN (4 boxes, number pad), profiles, auto-lock ----
 const RK='bt_reg',uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 function saveReg(){try{localStorage.setItem(RK,JSON.stringify(REG))}catch(e){alert('Storage unavailable')}}
