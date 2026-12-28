@@ -196,7 +196,7 @@ button.mt:after{content:"\203A";order:2;color:#55555A;font-size:24px;margin-left
 <script>
 // ---- State. All personal data lives ONLY in this device's localStorage; the code holds none. ----
 let K,S,REG,pend=null,hid=0,banner='',tab='home',H=6,hm=null,hE=false,bE=false,eE=false,fStart=null,pv=false,selCat='',selFund='Salary',selType='K',eid=null,pinCb=null,cur;
-const VER='7.0';
+const VER='7.2';
 function payDay(){return (S&&S.pay)||1}
 function periodOf(dt,p){p=p||payDay();return dt.getFullYear()*12+dt.getMonth()-(dt.getDate()<p?1:0)}
 const tick=()=>{const n=periodOf(new Date());if(S&&S.early!=null&&S.early<=n)delete S.early;cur=S&&S.early!=null?S.early:n};tick();
@@ -604,10 +604,31 @@ function review(){const I=Math.max(inc(cur),salEst(cur)),B=S.bud||{},o=catTot(cu
  if(I>0){const x=spent(cur)/I;if(x>=.5)F.push(['tight',`You have spent ${pc(x)}% of your income this cycle.`]);
   const d=rd(items(cur).filter(c=>c.type=='H'&&!c.vb&&!isPL(c.label)).reduce((a,c)=>a+c.amt,0))/I;
   if(d>=.3)F.push(['warn',`<b>Instalments take ${pc(d)}% of your income.</b> Above 30% leaves little room for surprises.`]);else if(d>=.2)F.push(['tight',`Instalments take ${pc(d)}% of your income.`])}
+ const A=inc(cur)>0,L=left(cur),dl=daysLeft(),len=Math.round((new Date(Math.floor(cur/12),cur%12+1,payDay())-new Date(Math.floor(cur/12),cur%12,payDay()))/864e5),el=Math.max(1,len-dl);
+ if(A){if(L<0)F.push(['warn',`<b>You are over budget by ${fmt0(-L)} this cycle.</b> Pause non-essential spending until payday.`]);
+  else{const V=spent(cur);if(el>=7&&V>0){const pace=V/el*len,pj=rd(inc(cur)-com(cur)-saved(cur)-pace);if(pj<=-50)F.push(['tight',`At this pace you will spend about ${fmt0(pace)} by payday, about ${fmt0(-pj)} more than you have. Aim for ${fmt0(L/dl)} a day.`])}
+   if(dl<=3&&L>=50)F.push(['ok',`Payday is in ${dl} day${dl>1?'s':''} and you have ${fmt0(L)} left. Move what you will not need into savings before it gets spent.`])}}
+ if(I>0){const sv=savTot(cur),sr=sv/I,none3=prev.length>=2&&[0,1,2].every(k=>savTot(cur-k)===0);
+  if(sr>=.2)F.push(['ok',`You are saving ${pc(sr)}% of your income. That is on track (aim for 20% or more).`]);
+  else if(none3)F.push(['tight',`<b>Nothing saved in the last 3 cycles.</b> Pay yourself first: set aside a fixed amount right after payday, even RM 50.`]);
+  else if(sr>=.1)F.push(['tight',`You are saving ${pc(sr)}% of income. A good aim is 20% (${fmt0(I*.2)} a month).`]);
+  else F.push(['tight',`You have saved ${pc(sr)}% of income so far this cycle. Aim for at least 10%, ideally 20% (${fmt0(I*.2)} a month).`]);
+  const nd=comN(cur)/I;if(nd>=.7)F.push(['warn',`<b>Bills and instalments take ${pc(nd)}% of your income.</b> That leaves very little for saving or surprises.`]);else if(nd>=.5)F.push(['tight',`Bills and instalments take ${pc(nd)}% of income. A common guide is 50% needs, 30% wants, 20% savings.`])}
+ const nb=comN(cur);if(nb>0){let tot=0;for(let i=flo();i<=cur;i++)tot+=savTot(i);tot=rd(tot);
+  F.push(['ok',tot>=6*nb?`You have logged ${fmt0(tot)} in savings, above 6 months of bills (${fmt0(6*nb)}). Once your emergency fund is safe, consider putting the extra to work in low-cost investments.`:`Emergency fund goal: ${fmt0(3*nb)} (3 months of bills) up to ${fmt0(6*nb)} (6 months). Savings logged here so far: ${fmt0(tot)}.`])}
+ const dd=debtStats();
+ if(dd.L.length&&dd.rem>0){F.push(['ok',`Your last instalment ends in ${lbl(dd.end)}. Plan now to move the ${fmt0(dd.freed)} a month it frees up into savings, not spending.`]);if(L>0)F.push(['ok','Spare cash? Paying extra on an instalment that charges interest saves money. Try What If I Pay Extra? on the Bills tab.'])}
+ else if(S.cs.some(c=>c.type=='H'&&c.n>=2&&c.start+c.n-1<cur))F.push(['ok','You have no instalments now. Keep paying yourself the old instalment money: build your emergency fund first, then save or invest it.']);
+ const wf=rd(Mg(cur).ex.filter(x=>x.n!='Salary'&&x.n!='Claim').reduce((a,x)=>a+x.a,0));if(wf>0)F.push(['ok',`You added ${fmt0(wf)} of extra income. A good rule is to save at least half of any bonus.`]);
+ if(S.ws>0)F.push(['ok',`Waiting before buying has saved you ${fmt0(S.ws)}. Keep it up.`]);
+ const tt=spent(cur),tk=Object.keys(o).filter(c=>!isPL(c)).sort((a,b)=>o[b]-o[a])[0];if(tk&&tt>=300&&Object.keys(o).length>=3&&o[tk]/tt>=.4)F.push(['tight',`<b>${esc(tk)}</b> is ${pc(o[tk]/tt)}% of your spending (${fmt0(o[tk])}).`]);
+ if(!Object.keys(B).length&&tt>0)F.push(['ok','Set category budgets on the Spending tab so this review can warn you before you overspend.']);
+ const ng=proj(13,cur).slice(1).find(x=>x.has&&x.net<0);if(ng)F.push(['warn',`<b>${lbl(ng.i)} forecast is negative (${fmt(ng.net)}).</b> Plan ahead: trim spending or move a bill.`]);
  const rk={warn:0,tight:1,ok:2};F.sort((a,b)=>rk[a[0]]-rk[b[0]]);
- return{F:F.slice(0,8),free:rd(free),none:!Mg(cur).sp.length&&!pl&&!(I>0)}}
-function reviewCard(){const R=review();
- return `<div class=card><h2>Spending Review</h2>${R.none?'<p class=mut style="margin:0">Add income and spending to get a review.</p>':(R.F.length?R.F.map(f=>`<div class=${f[0]}>${f[1]}</div>`).join(''):'<div class=ok>No red flags this cycle.</div>')+(R.free>=1?`<p style="margin:8px 0 0"><small>Back to your usual or budget could free up about ${fmt0(R.free)}.</small></p>`:'')}<p style="margin:8px 0 0"><small>Checked on this phone. Nothing is sent anywhere.</small></p></div>`}
+ return{F:F.slice(0,12),free:rd(free),none:!Mg(cur).sp.length&&!pl&&!(I>0)}}
+let rvAll=0;
+function reviewCard(){const R=review(),fl=R.F.some(f=>f[0]!='ok');
+ return `<div class=card><h2>Spending Review</h2>${R.none?'<p class=mut style="margin:0">Add income and spending to get a review.</p>':(fl?'':'<div class=ok><b>No red flags this cycle.</b></div>')+R.F.slice(0,rvAll?99:fl?2:1).map(f=>`<div class=${f[0]}>${f[1]}</div>`).join('')+(R.F.length>(fl?2:1)?`<p style="margin:8px 0 0"><a onclick="rvAll=!rvAll;r()">${rvAll?'Show Less':'Show All '+R.F.length}</a></p>`:'')+(R.free>=1?`<p style="margin:8px 0 0"><small>Back to your usual or budget could free up about ${fmt0(R.free)}.</small></p>`:'')}<p style="margin:8px 0 0"><small>General guidance from your own numbers, not financial advice. Checked on this phone. Nothing is sent anywhere.</small></p></div>`}
 function apr(P,m,t){if(!(t>=2)||m*t<=P+.005)return 0;let lo=0,hi=1;for(let k=0;k<80;k++){const i=(lo+hi)/2;if(m*(1-Math.pow(1+i,-t))/i>P)lo=i;else hi=i}return Math.round((lo+hi)/2*1200*10)/10}
 function buyOpts(P,a,t){const e=est(),mk=(k,t,a,s)=>{const T=rd(a*t);return{k,t,a,tot:T,x:rd(T-P),R:adv(a,t,s,e),apr:apr(P,a,t)}};
  const o=[mk('Pay cash',1,P,cur),mk('Instalment',t,a,cur+1)],x=o[1].x;o[1].k=x>=1?t+' mo plan':'0% · '+t+' mo';return o}
