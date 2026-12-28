@@ -196,7 +196,7 @@ button.mt:after{content:"\203A";order:2;color:#55555A;font-size:24px;margin-left
 <script>
 // ---- State. All personal data lives ONLY in this device's localStorage; the code holds none. ----
 let K,S,REG,pend=null,hid=0,banner='',tab='home',H=6,hm=null,hE=false,bE=false,eE=false,fStart=null,pv=false,selCat='',selFund='Salary',selType='K',eid=null,pinCb=null,cur;
-const VER='7.3';
+const VER='7.4';
 function payDay(){return (S&&S.pay)||1}
 function periodOf(dt,p){p=p||payDay();return dt.getFullYear()*12+dt.getMonth()-(dt.getDate()<p?1:0)}
 const tick=()=>{const n=periodOf(new Date());if(S&&S.early!=null&&S.early<=n)delete S.early;cur=S&&S.early!=null?S.early:n};tick();
@@ -319,7 +319,7 @@ function go(t){tab=t;navAnim=t;r();scrollTo(0,0)}
 const DI=[[/bill|debt|instal|commit/i,'bills','#7C8CFF'],[/income|salary/i,'plan','#4ADE9A'],[/expense/i,'act','#FF7EB6'],[/saving/i,'act','#3DDBD0'],[/budget/i,'home','#B7CAFA'],[/paylater/i,'bills','#FF7EB6'],[/categor|type/i,'more','#6FD3FF'],[/rule|detect/i,'more','#3DDBD0'],[/profile|security|pin/i,'more','#6FD3FF']];
 function decor(){const b=$('dbody');if(b.querySelector('.bki,.av,.pdots,#dbk'))return;const h=b.querySelector('h2');if(!h)return;const m=DI.find(x=>x[0].test(h.textContent));if(!m)return;const st=m[1]=='plan',d=document.createElement('div');d.className='bki sm';d.style.setProperty('--gc',m[2]);d.innerHTML=`<svg viewBox="0 0 24 24" style="${st?'fill:none;stroke:var(--gc);stroke-width:2.4':'fill:var(--gc);stroke:none'}"><path fill-rule="evenodd" d="${IC[m[1]]}"/></svg>`;h.parentNode.insertBefore(d,h)}
 function sheet(h){$('dlg').classList.remove('top','mid');$('dbody').innerHTML=h;decor();$('dlg').showModal()}
-function tg(id,v){const p=Mw(v==null?cur:v).paid;p[id]?delete p[id]:p[id]=1;save();r()}
+function tg(id,v){const p=Mw(v==null?cur:v).paid;p[id]?delete p[id]:p[id]=Date.now();save();r()}
 function regroup(){const all=[],sg=[];Object.values(S.m).forEach(m=>{all.push(...m.sp);m.sp=[];sg.push(...(m.sv||[]));m.sv=[]});
  const ix=e=>{const q=/^(\d{4})-(\d{2})-(\d{2})$/.exec(e.d||'');return q?periodOf(new Date(+q[1],+q[2]-1,+q[3])):cur};
  all.forEach(e=>Mw(ix(e)).sp.push(e));sg.forEach(e=>Mw(ix(e)).sv.push(e));
@@ -494,7 +494,7 @@ function restoreData(j){
 $('imp').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const rd2=new FileReader();rd2.onload=()=>{try{const j=JSON.parse(rd2.result);if(!confirm('Restore this backup? It replaces the data on this device.'))return;if(!restoreData(j))alert('Not a valid backup file.')}catch(x){alert('Invalid backup file.')}};rd2.readAsText(f)};
 // ---- Views ----
 function cList(v,ro){const p=Mg(v).paid,it=items(v);
- return ['K','H','S'].map(t=>{const L=it.filter(c=>c.type==t).sort((a,b)=>(!!p[a.id])-(!!p[b.id])||a.label.localeCompare(b.label));if(!L.length)return'';
+ return ['K','H','S'].map(t=>{const L=it.filter(c=>c.type==t).sort((a,b)=>(!!p[a.id])-(!!p[b.id])||(p[a.id]&&p[b.id]?(+p[b.id]||0)-(+p[a.id]||0):0)||a.label.localeCompare(b.label));if(!L.length)return'';
  return `<section class="grp t${t}"><h3><span><i class=gd></i>${GN[t]}</span> <small>${L.filter(c=>p[c.id]).length}/${L.length} paid · ${fmt0(L.reduce((a,c)=>a+c.amt,0))}</small></h3>`+L.map(c=>`<div class="row ${p[c.id]?'paid':''}" onclick="tg('${c.id}',${v})"${ro?'':` data-id="${c.id}" data-v=${v}`}><span class=ck>${p[c.id]?'✓':''}</span><span class=nm><span>${esc(c.label)}</span>${c.n===1?`<small>One-off${c.dd?' · Due '+ordN(c.dd):''}</small>`:c.n&&c.k?`<small>Instalment ${c.k} of ${c.n} · ${c.n-c.k} left${c.dd?' · Due '+ordN(c.dd):''}</small><small>${fmt0(rd(c.amt*(c.n-c.k+(p[c.id]?0:1))))}</small><div class=cb style="height:4px;margin-top:5px"><i style="width:${Math.min(100,(c.k-1+(p[c.id]?1:0))/c.n*100)}%"></i></div>`:c.dd?`<small>Due ${ordN(c.dd)}</small>`:''}</span><b>${fmt(c.amt)}</b>${ro?'':`<button onclick="event.stopPropagation();ed('${c.id}')" aria-label="Edit">${t=='H'?'✎':'Edit'}</button>`}</div>`).join('')+'</section>'}).join('')||emptyH('No bills yet','Tap + Add Bill to add rent, a loan or savings.')}
 function addDebt(){selType='H';ed(null,cur+1)}
 function debtChart(s){const n=s.length,v=s.map(x=>rd(items(x.i).filter(c=>c.type=='H').reduce((a,c)=>a+c.amt,0)));
