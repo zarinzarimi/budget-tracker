@@ -136,7 +136,7 @@ button.pk:active{background:var(--fill)}button.pkd{background:none;border:0;colo
 <script>
 // ---- State. All personal data lives ONLY in this device's localStorage; the code holds none. ----
 let K,S,REG,pend=null,hid=0,banner='',tab='home',H=6,hm=null,hE=false,bE=false,eE=false,fStart=null,pv=false,selCat='',selFund='Salary',selType='K',eid=null,pinCb=null,cur;
-const VER='5.17';
+const VER='5.18';
 function payDay(){return (S&&S.pay)||1}
 function periodOf(dt,p){p=p||payDay();return dt.getFullYear()*12+dt.getMonth()-(dt.getDate()<p?1:0)}
 const tick=()=>{const n=periodOf(new Date());if(S&&S.early!=null&&S.early<=n)delete S.early;cur=S&&S.early!=null?S.early:n};tick();
@@ -335,8 +335,8 @@ function settle(){const c=S.cs.find(x=>x.id==eid);const v=prompt('Early settleme
 const BMM=['JAN','FEB','MAC','APR','MEI','JUN','JUL','OGO','SEP','OKT','NOV','DIS'];
 const BMN={Salary:'Gaji',Claim:'Tuntutan',Bonus:'Bonus',Other:'Lain-lain',Food:'Makanan',Grocery:'Barangan Dapur',Fuel:'Minyak',Toll:'Tol',Parking:'Parkir',Shopping:'Membeli-belah',Bills:'Bil',Health:'Kesihatan',Settlement:'Penyelesaian Awal','Office Lunch':'Makan Tengah Hari (Pejabat)','Fuel & Parking':'Minyak & Parkir',GrabFood:'GrabFood',SPayLater:'SPayLater',Misc:'Pelbagai','Emergency Fund':'Simpanan Kecemasan',ASB:'ASB'};
 const bm=x=>BMN[x]||x,sum=a=>rd(a.reduce((x,y)=>x+y,0)),XC=n=>String.fromCharCode(64+n);
-function repModel(y){
- const M=Array.from({length:12},(_,m)=>y*12+m),U=a=>[...new Set(a)],cells=[],merges=[],ht={1:27,2:33.75},WH='FFFFFFFF',BL='FF0000FF';
+function repModel(y,m0=0,m1=11){
+ const M=Array.from({length:m1-m0+1},(_,p)=>y*12+m0+p),NC=M.length,LC=2+NC,LX=XC(LC),FY=NC==12,U=a=>[...new Set(a)],cells=[],merges=[],ht={1:27,2:33.75},WH='FFFFFFFF',BL='FF0000FF';
  const add=(r,c,t,v,st,f)=>cells.push({r,c,t,v,st:st||{},f});
  const cs=(ty)=>({lab:U(M.flatMap(i=>items(i).filter(c=>c.type==ty).map(c=>c.label))),val:(l,i)=>sum(items(i).filter(c=>c.type==ty&&c.label==l).map(c=>c.amt))});
  const secs=[
@@ -346,9 +346,11 @@ function repModel(y){
   {k:'H',vt:'HUTANG / ANSURAN',tot:'JUMLAH HUTANG',n:13,fill:'F8E5D7',vfill:'F8E6D0',tint:1,...cs('H')},
   {k:'S',vt:'SIMPANAN',tot:'JUMLAH SIMPANAN',n:4,fill:'E3E0EB',tint:0,lab:U([...M.flatMap(i=>items(i).filter(c=>c.type=='S').map(c=>c.label)),...M.flatMap(i=>(Mg(i).sv||[]).map(e=>e.n))]),val:(l,i)=>sum([...items(i).filter(c=>c.type=='S'&&c.label==l).map(c=>c.amt),...(Mg(i).sv||[]).filter(e=>e.n==l).map(e=>e.a)])}];
  // title and header
- add(1,1,'e',0,{fill:'253661'});add(1,2,'e',0,{fill:'253661'});merges.push('A1:B1');
- add(1,3,'s','TRACKER PERBELANJAAN '+y+' — '+String(pr().name).toUpperCase(),{fill:'253661',col:WH,b:1,sz:14,h:'center'});for(let c=4;c<=14;c++)add(1,c,'e',0,{fill:'253661'});merges.push('C1:N1');
- add(2,1,'e',0,{fill:'3A5B86'});add(2,2,'s','PERKARA',{fill:'3A5B86',col:WH,b:1,h:'center'});BMM.forEach((n,m)=>add(2,3+m,'s',n,{fill:'3A5B86',col:WH,b:1,h:'center'}));
+ const per0=FY?String(y):y+' '+BMM[m0]+(NC>1?' – '+BMM[m1]:''),ttl='TRACKER PERBELANJAAN '+per0+' — '+String(pr().name).toUpperCase(),W=NC>=3;
+ add(1,1,'e',0,{fill:'253661'});
+ if(W){add(1,2,'e',0,{fill:'253661'});merges.push('A1:B1');add(1,3,'s',ttl,{fill:'253661',col:WH,b:1,sz:14,h:'center'});for(let c=4;c<=LC;c++)add(1,c,'e',0,{fill:'253661'});merges.push('C1:'+LX+'1')}
+ else{add(1,2,'s',ttl,{fill:'253661',col:WH,b:1,sz:12,h:'center',wrap:1});for(let c=3;c<=LC;c++)add(1,c,'e',0,{fill:'253661'});merges.push('B1:'+LX+'1');ht[1]=36}
+ add(2,1,'e',0,{fill:'3A5B86'});add(2,2,'s','PERKARA',{fill:'3A5B86',col:WH,b:1,h:'center'});M.forEach((i,m)=>add(2,3+m,'s',BMM[i%12],{fill:'3A5B86',col:WH,b:1,h:'center'}));
  let r=3;const T={},R={};
  secs.forEach(sc=>{const slots=Math.max(sc.n,sc.lab.length),r0=r,r1=r+slots-1;T[sc.k]=M.map(()=>0);
   for(let k=0;k<slots;k++){const rr=r0+k,has=k<sc.lab.length;
@@ -366,7 +368,7 @@ function repModel(y){
  add(rP,2,'s','JUMLAH PERBELANJAAN',{fill:'C2D7EC',b:1});add(rB,2,'s','BAKI SELEPAS BELANJA',{fill:'C2D7EC',b:1});add(rF,2,'s','BAKI SEPENUHNYA (tolak simpanan)',{fill:'C2D7EC',b:1});
  M.forEach((_,m)=>{const c=XC(3+m);add(rP,3+m,'f',per[m],sm,c+R.K+'+'+c+R.BH+'+'+c+R.H);add(rB,3+m,'f',baki[m],sm,c+R.inc+'-'+c+rP);add(rF,3+m,'f',full[m],sm,c+rB+'-'+c+R.S)});
  r=rF+2;
- add(r,2,'s','PERATUS DARI PENDAPATAN',{fill:'3A5B86',col:WH,b:1});for(let c=3;c<=14;c++)add(r,c,'e',0,{fill:'3A5B86'});
+ add(r,2,'s','PERATUS DARI PENDAPATAN',{fill:'3A5B86',col:WH,b:1});for(let c=3;c<=LC;c++)add(r,c,'e',0,{fill:'3A5B86'});
  const pct={};[['K','% Komitmen','FCF2CF'],['BH','% Belanja Harian','E1EBF5'],['H','% Hutang','F8E5D7'],['S','% Simpanan','E3E0EB']].forEach(([k,t,fl],j)=>{const rr=r+1+j;pct[k]=M.map((_,m)=>T.inc[m]?T[k][m]/T.inc[m]:0);
   add(rr,2,'s',t,{fill:fl});M.forEach((_,m)=>{const c=XC(3+m);add(rr,3+m,'f',pct[k][m],{num:165,h:'right'},'IF('+c+R.inc+'=0,0,'+c+R[k]+'/'+c+R.inc+')')})});
  r=r+6;
@@ -374,10 +376,10 @@ function repModel(y){
  // automatic notes (BM)
  const notes=[],pd=payDay();
  if(pd>1)notes.push('Kitaran gaji bermula pada '+pd+'hb setiap bulan: contohnya NOV = 22 Nov hingga 21 Dis. Setiap bulan ialah satu kitaran gaji.'.replace('22 Nov hingga 21 Dis',pd+' Nov hingga '+(pd-1)+' Dis'));
- const neg=M.map((_,m)=>m).filter(m=>T.inc[m]>0&&full[m]<0);if(neg.length)notes.push('⚠ Baki negatif: '+neg.map(m=>BMM[m]+' (RM '+full[m].toFixed(2)+')').join(', '));
- const noInc=M.map((_,m)=>m).filter(m=>!T.inc[m]&&per[m]+T.S[m]>0);if(noInc.length)notes.push('Pendapatan belum dimasukkan: '+noInc.map(m=>BMM[m]).join(', ')+'. Angka bulan tersebut ialah komitmen sahaja.');
- for(let j=1;j<=4;j++){const rr=r+j,tx=notes[j-1];add(rr,2,'e',0,{fill:'FFF9E9'});add(rr,3,tx?'s':'e',tx||0,{fill:'FFF9E9',h:'left'});for(let c=4;c<=14;c++)add(rr,c,'e',0,{fill:'FFF9E9'});merges.push('C'+rr+':N'+rr)}
- return{y,cells,merges,ht,last:r+4,tot:{inc:T.inc,K:T.K,BH:T.BH,H:T.H,S:T.S,per,baki,full,pct},rows:R,notes}}
+ const neg=M.map((_,m)=>m).filter(m=>T.inc[m]>0&&full[m]<0);if(neg.length)notes.push('⚠ Baki negatif: '+neg.map(m=>BMM[(m0+m)%12]+' (RM '+full[m].toFixed(2)+')').join(', '));
+ const noInc=M.map((_,m)=>m).filter(m=>!T.inc[m]&&per[m]+T.S[m]>0);if(noInc.length)notes.push('Pendapatan belum dimasukkan: '+noInc.map(m=>BMM[(m0+m)%12]).join(', ')+'. Angka bulan tersebut ialah komitmen sahaja.');
+ for(let j=1;j<=4;j++){const rr=r+j,tx=notes[j-1],c0=W?3:2,L=W?{fill:'FFF9E9',h:'left'}:{fill:'FFF9E9',h:'left',wrap:1};if(W)add(rr,2,'e',0,{fill:'FFF9E9'});add(rr,c0,tx?'s':'e',tx||0,L);for(let c=c0+1;c<=LC;c++)add(rr,c,'e',0,{fill:'FFF9E9'});merges.push(XC(c0)+rr+':'+LX+rr);if(!W&&tx)ht[rr]=Math.max(31.5,15.75*Math.ceil(tx.length/(NC>1?44:34)))}
+ return{y,m0,m1,name:FY?String(y):BMM[m0]+(NC>1?'-'+BMM[m1]:'')+' '+y,cells,merges,ht,last:r+4,tot:{inc:T.inc,K:T.K,BH:T.BH,H:T.H,S:T.S,per,baki,full,pct},rows:R,notes}}
 // ---- minimal xlsx writer (no libraries) ----
 const xe=s=>String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 function crc32(u){if(!crc32.t){crc32.t=[];for(let n=0,c;n<256;n++){c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;crc32.t[n]=c>>>0}}let c=-1;for(let i=0;i<u.length;i++)c=crc32.t[(c^u[i])&255]^(c>>>8);return(c^-1)>>>0}
@@ -403,19 +405,21 @@ function repBuild(md){
   (rows[c.r]=rows[c.r]||[]).push([c.c,x])});
  const sd=Object.keys(rows).map(Number).sort((a,b)=>a-b).map(r=>'<row r="'+r+'" ht="'+(md.ht[r]||15.75)+'" customHeight="1">'+rows[r].sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join('')+'</row>').join('');
  const NS='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"',H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
- const sheet=H+'<worksheet '+NS+'><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:N'+md.last+'"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane xSplit="2" ySplit="2" topLeftCell="C3" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15.75"/><cols><col min="1" max="1" width="3.9" customWidth="1"/><col min="2" max="2" width="36.4" customWidth="1"/><col min="3" max="14" width="11.4" customWidth="1"/></cols><sheetData>'+sd+'</sheetData><mergeCells count="'+md.merges.length+'">'+md.merges.map(m=>'<mergeCell ref="'+m+'"/>').join('')+'</mergeCells><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
+ const sheet=H+'<worksheet '+NS+'><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:'+XC(2+md.m1-md.m0+1)+md.last+'"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane xSplit="2" ySplit="2" topLeftCell="C3" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15.75"/><cols><col min="1" max="1" width="3.9" customWidth="1"/><col min="2" max="2" width="36.4" customWidth="1"/><col min="3" max="'+(2+md.m1-md.m0+1)+'" width="'+(md.m1==md.m0?16:11.4)+'" customWidth="1"/></cols><sheetData>'+sd+'</sheetData><mergeCells count="'+md.merges.length+'">'+md.merges.map(m=>'<mergeCell ref="'+m+'"/>').join('')+'</mergeCells><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
  const styles=H+'<styleSheet '+NS+'><numFmts count="1"><numFmt numFmtId="165" formatCode="0.0%"/></numFmts><fonts count="'+fonts.length+'">'+fonts.join('')+'</fonts><fills count="'+fills.length+'">'+fills.join('')+'</fills><borders count="'+borders.length+'">'+borders.join('')+'</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="'+xfs.length+'">'+xfs.join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
  const R='http://schemas.openxmlformats.org/officeDocument/2006/relationships',P='http://schemas.openxmlformats.org/package/2006/relationships';
  return zipFiles([
   ['[Content_Types].xml',H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
   ['_rels/.rels',H+'<Relationships xmlns="'+P+'"><Relationship Id="rId1" Type="'+R+'/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
-  ['xl/workbook.xml',H+'<workbook '+NS+' xmlns:r="'+R+'"><sheets><sheet name="'+md.y+'" sheetId="1" r:id="rId1"/></sheets><calcPr fullCalcOnLoad="1"/></workbook>'],
+  ['xl/workbook.xml',H+'<workbook '+NS+' xmlns:r="'+R+'"><sheets><sheet name="'+md.name+'" sheetId="1" r:id="rId1"/></sheets><calcPr fullCalcOnLoad="1"/></workbook>'],
   ['xl/_rels/workbook.xml.rels',H+'<Relationships xmlns="'+P+'"><Relationship Id="rId1" Type="'+R+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+R+'/styles" Target="styles.xml"/></Relationships>'],
   ['xl/styles.xml',styles],['xl/worksheets/sheet1.xml',sheet]])}
 async function saveBlob(name,blob){let ok=true;try{const f=new File([blob],name,{type:blob.type});if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});else dl(name,blob)}catch(e){ok=e.name!='AbortError';if(ok)dl(name,blob)}}
 function repSheet(){const ks=Object.keys(S.m).map(k=>+k.split('-')[0]),y1=Math.floor(cur/12),y0=Math.min(y1,...ks);let o='';for(let y=y1;y>=y0;y--)o+='<option value='+y+'>'+y+'</option>';
- sheet('<h2>Report (Excel)</h2><p style="margin:0 0 10px"><small>Same layout as your Tracker Perbelanjaan sheet.</small></p><select id=ry style="width:100%">'+o+'</select><div class=r style="margin-top:14px"><button onclick="repGo()">Download</button><button class=g onclick="dlg.close()">Cancel</button></div>')}
-function repGo(){const y=+$('ry').value;$('dlg').close();saveBlob('Tracker-Perbelanjaan-'+y+'.xlsx',repBuild(repModel(y)))}
+ sheet('<h2>Report (Excel)</h2><p style="margin:0 0 10px"><small>Same layout as your Tracker Perbelanjaan sheet. Pick a year, and a single month or a range.</small></p><label>Year</label><select id=ry onchange="repMon()" style="width:100%">'+o+'</select><label>From</label><select id=rf style="width:100%"></select><label>To</label><select id=rt style="width:100%"></select><div class=r style="margin-top:14px"><button onclick="repGo()">Download</button><button class=g onclick="dlg.close()">Cancel</button></div>');repMon()}
+function repMon(){const y=+$('ry').value;$('rf').innerHTML=mopts(y*12,y*12+11,y*12,1);$('rt').innerHTML=mopts(y*12,y*12+11,y*12+11,1)}
+function repGo(){const y=+$('ry').value,f=+$('rf').value,t=+$('rt').value;if(t<f)return alert('The end month must be the same as or after the start month.');$('dlg').close();
+ const m0=f-y*12,m1=t-y*12,nm=m0==0&&m1==11?'':'-'+BMM[m0]+(m1>m0?'-'+BMM[m1]:'');saveBlob('Tracker-Perbelanjaan-'+y+nm+'.xlsx',repBuild(repModel(y,m0,m1)))}
 function dl(name,txt,type){const a=document.createElement('a');a.href=URL.createObjectURL(txt instanceof Blob?txt:new Blob([txt],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 // ---- Backup (Share -> Save to Files -> iCloud Drive) ----
 const ddmmyy=(d=new Date())=>p2(d.getDate())+p2(d.getMonth()+1)+String(d.getFullYear()).slice(2);
