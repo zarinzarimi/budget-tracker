@@ -216,7 +216,7 @@ button.mt:after{content:"\203A";order:2;color:#55555A;font-size:24px;margin-left
 <script>
 // ---- State. All personal data lives ONLY in this device's localStorage; the code holds none. ----
 let K,S,REG,pend=null,hid=0,banner='',bnSeen='',bnT=0,tab='home',H=6,hm=null,hE=false,bE=false,eE=false,fStart=null,pv=false,selCat='',selFund='Salary',selType='K',eid=null,pinCb=null,cur;
-const VER='7.31';
+const VER='7.32';
 function payDay(){return (S&&S.pay)||1}
 function periodOf(dt,p){p=p||payDay();return dt.getFullYear()*12+dt.getMonth()-(dt.getDate()<p?1:0)}
 const tick=()=>{const n=periodOf(new Date());if(S&&S.early!=null&&S.early<=n)delete S.early;cur=S&&S.early!=null?S.early:n};tick();
@@ -351,7 +351,7 @@ function payPrev(v){v=+v;const i=periodOf(new Date(),v);$('pprev').innerHTML=rng
 function paySheet(){const p=payDay();sheet(`<h2>Pay Cycle</h2><p style="margin:0 0 10px"><small>Choose your salary day. Each month runs from that day.</small></p><select id=pd2 style="width:100%" onchange="payPrev(this.value)">${Array.from({length:28},(_,k)=>k+1).map(d=>`<option value=${d} ${d==p?'selected':''}>${d==1?'1st (calendar month)':ord(d)}</option>`).join('')}</select><p id=pprev style="margin:10px 0 0"><small></small></p><div class=r style="margin-top:14px"><button onclick="setPay($('pd2').value);dlg.close()">Save</button><button class=g onclick="dlg.close()">Cancel</button></div>`);payPrev(p)}
 function payAsk(){if(S.pay==null)return paySheet();sheet(`<h2>Change Pay Cycle?</h2><p style="margin:0 0 14px"><small>Current cycle starts on the ${S.pay==1?'1st':ord(S.pay)}. Your expenses will be re-filed by date.</small></p><div class=r><button class=d onclick="dlg.close();paySheet()">Change</button><button class=g onclick="dlg.close()">Keep</button></div>`)}
 function dataSheet(){const d=bkDays(),has=!!REG.lastBackup,col=!has||d>=60?'var(--neg)':d>=14?'#F5C26B':'var(--pos)',tx=has?'Last backup '+new Date(REG.lastBackup).toLocaleDateString()+' · '+(d?d+' days ago':'today'):'No backup yet';
- sheet(`<div id=dbk style="--gc:#3DD6C6;text-align:center"><div class=bki><svg viewBox="0 0 24 24"><path d="${MI.bak}"/></svg></div><h2 style="justify-content:center;margin:0">Backup &amp; Restore</h2><p class=bks style="color:${col};background:color-mix(in srgb,${col} 13%,transparent)">${tx}</p><button class=bkp onclick="dlg.close();backup()">Back Up Now<small>Save a file to Files or iCloud</small></button><button class=bkq onclick="dlg.close();$('imp').click()">Restore From File<small>Replaces the data on this device</small></button><a class=cl2 onclick="dlg.close()">Close</a></div>`);$('dlg').classList.add('mid')}
+ sheet(`<div id=dbk style="--gc:#3DD6C6;text-align:center"><div class=bki><svg viewBox="0 0 24 24"><path d="${MI.bak}"/></svg></div><h2 style="justify-content:center;margin:0">Backup &amp; Restore</h2><p class=bks style="color:${col};background:color-mix(in srgb,${col} 13%,transparent)">${tx}</p><button class=bkp onclick="dlg.close();backup()">Back Up Now<small>Encrypted with your PIN · save to Files or iCloud</small></button><button class=bkq onclick="dlg.close();$('imp').click()">Restore From File<small>Replaces the data on this device</small></button><a class=cl2 onclick="dlg.close()">Close</a></div>`);$('dlg').classList.add('mid')}
 let selSv='';
 function pickSv(c){c=(c||'').trim();if(!c)return;if(!S.sn.includes(c)){S.sn.push(c);save();svSheet(c);return}selSv=c;document.querySelectorAll('#sr button').forEach(b=>b.classList.toggle('on',b.textContent==c))}
 function svSheet(sel){selSv=sel||'';tick();sheet(`<h2>Add Savings <small>${rng(cur)||lbl2(cur)}</small></h2><div class=chips id=sr>${S.sn.map(c=>`<button class="${c==selSv?'on':''}" onclick="pickSv(this.textContent)">${esc(c)}</button>`).join('')}<button onclick="pickSv(prompt('New savings name'))">+ New</button><button class=g onclick="svMgr()">✎ Edit</button></div><input id=sa type=number inputmode=decimal placeholder="Amount (RM)"><div class=r style="margin-top:14px"><button onclick="addSv()">Add Savings</button><button class=g onclick="dlg.close()">Cancel</button></div>`);$('dlg').classList.add('top');setTimeout(()=>{const e=$('sa');e&&e.focus()},60)}
@@ -511,14 +511,29 @@ const ddmmyy=(d=new Date())=>p2(d.getDate())+p2(d.getMonth()+1)+String(d.getFull
 const safeName=x=>String(x).trim().replace(/[^A-Za-z0-9_-]+/g,'-').replace(/^-+|-+$/g,'')||'Profile';
 function backupJSON(){const d={};REG.list.forEach(x=>{try{d[x.id]=JSON.parse(localStorage.getItem('bt_d_'+x.id))}catch(e){}});return JSON.stringify({v:2,reg:REG,data:d})}
 const backupName=()=>'Wallet-Backup-'+safeName(pr().name)+'-'+ddmmyy()+'.json';
-async function backup(){const txt=backupJSON(),name=backupName();let ok=true;
+const b64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)},unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),BKIT=600000,BKAD=new TextEncoder().encode('wallet-backup-v3');
+async function bkKey(pin,salt,it){const m=await crypto.subtle.importKey('raw',new TextEncoder().encode(String(pin)),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:it},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function encBackup(txt,pin){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),k=await bkKey(pin,salt,BKIT),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:BKAD},k,new TextEncoder().encode(txt)));return JSON.stringify({v:3,alg:'AES-GCM',kdf:'PBKDF2-SHA256',it:BKIT,salt:b64(salt),iv:b64(iv),ct:b64(ct)})}
+async function decBackup(j,pin){const it=Math.round(+j.it);if(!(it>=100000&&it<=5000000))throw 0;const k=await bkKey(pin,unb64(j.salt),it);return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(j.iv),additionalData:BKAD},k,unb64(j.ct)))}
+async function backup(){const p=pr();if(!(window.crypto&&crypto.subtle))return alert('This browser cannot encrypt backups, so no backup was made.');
+ if(!p.pin)return alert('Set a PIN first (Settings, Security). Your PIN is what encrypts the backup.');
+ const pin=await askPin('Enter PIN to encrypt backup');if(pin===null)return;if((await hp(pin,p.id))!=p.pin)return alert('Wrong PIN. No backup was made.');
+ let txt;try{txt=await encBackup(backupJSON(),pin)}catch(e){return alert('Encryption failed. No backup was made.')}
+ const name=backupName();let ok=true;
  try{const f=new File([txt],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});else dl(name,txt,'application/json')}catch(e){ok=e.name!='AbortError';if(ok)dl(name,txt,'application/json')}
  if(ok){REG.lastBackup=Date.now();saveReg();r()}}
 function restoreData(j){
  if(j&&j.v==2&&j.reg&&Array.isArray(j.reg.list)&&j.reg.list.length&&j.reg.list.every(x=>x&&typeof x.id=='string')&&j.data&&typeof j.data=='object'){if(!j.reg.list.find(x=>x.id==j.reg.active))j.reg.active=j.reg.list[0].id;Object.keys(localStorage).filter(k=>k.startsWith('bt_')).forEach(k=>localStorage.removeItem(k));REG=j.reg;Object.keys(j.data).forEach(id=>localStorage.setItem('bt_d_'+id,JSON.stringify(j.data[id])));saveReg();boot();return true}
  if(j&&j.cs){S=j;migrate();initLists();autoSav();save();r();return true}
  return false}
-$('imp').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const rd2=new FileReader();rd2.onload=()=>{try{const j=JSON.parse(rd2.result);if(!confirm('Restore this backup? It replaces the data on this device.'))return;if(!restoreData(j))alert('Not a valid backup file.')}catch(x){alert('Invalid backup file.')}};rd2.readAsText(f)};
+$('imp').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const rd2=new FileReader();rd2.onload=async()=>{let j;try{j=JSON.parse(rd2.result)}catch(x){return alert('Invalid backup file.')}
+ try{if(!confirm('Restore this backup? It replaces the data on this device.'))return;
+  if(j&&j.v==3&&j.ct){if(!(window.crypto&&crypto.subtle))return alert('This browser cannot open encrypted backups.');
+   for(;;){const pin=await askPin('Enter the PIN used for this backup');if(pin===null)return;let t=null;try{t=await decBackup(j,pin)}catch(x){}
+    if(t==null){alert('Wrong PIN, or the file is damaged.');continue}
+    let d;try{d=JSON.parse(t)}catch(x){return alert('Invalid backup file.')}
+    if(!restoreData(d))alert('Not a valid backup file.');return}}
+  if(!restoreData(j))alert('Not a valid backup file.')}catch(x){alert('Invalid backup file.')}};rd2.readAsText(f)};
 // ---- Views ----
 const bkOf=c=>c.bk||((S.cs.find(x=>x.id==c.id)||{}).bk)||'',gpOf=c=>c.gp||((S.cs.find(x=>x.id==c.id)||{}).gp)||'';
 const cRow=(c,v,ro,p,t)=>`<div class="row ${p[c.id]?'paid':''}" onclick="tg('${c.id}',${v})"${ro?'':` data-id="${c.id}" data-v=${v}`}><span class=ck>${p[c.id]?'✓':''}</span><span class=nm><span>${esc(c.label)}</span>${c.n===1?`<small>One-off${c.dd?' · Due '+ordN(c.dd):''}</small>`:c.n&&c.k?`<small>${c.k} of ${c.n} · ${fmt0(rd(c.amt*(c.n-c.k+(p[c.id]?0:1))))} left${c.dd?' · Due '+ordN(c.dd):''}</small><div class=cb style="height:4px;margin-top:5px"><i style="width:${Math.min(100,(c.k-1+(p[c.id]?1:0))/c.n*100)}%"></i></div>`:c.dd?`<small>Due ${ordN(c.dd)}</small>`:''}</span><b>${fmt(c.amt)}</b>${ro?'':`<button onclick="event.stopPropagation();ed('${c.id}')" aria-label="Edit">${t=='H'?'✎':'Edit'}</button>`}</div>`;
