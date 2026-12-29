@@ -40,7 +40,7 @@ button.g{background:var(--card);color:var(--ink);border:1px solid var(--line)}bu
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.chips button{min-height:36px;background:var(--fill);color:var(--ink);border:1px solid var(--line);font-weight:500}
 .row{display:flex;align-items:center;gap:12px;padding:12px 2px;border-top:1px solid var(--line)}.row .nm{flex:1;display:flex;flex-direction:column}
 .row button{padding:4px 12px;min-height:32px;background:none;color:var(--mut);border:1px solid var(--line);font-weight:500}
-.cl .row{font-size:14px;padding:9px 2px;gap:10px}.cl .row small{font-size:11px}.cl .row b{font-size:14px;font-weight:600}.cl .ck{width:22px;height:22px;font-size:12px}
+.cl .row{font-size:14px;padding:9px 2px;gap:10px}.cl .row small{font-size:11px}.cl .row b{font-size:14px;font-weight:600;white-space:nowrap}.cl .row .nm{min-width:0}.cl .ck{width:22px;height:22px;font-size:12px}
 .ck{width:26px;height:26px;border:2px solid #2A2E38;border-radius:50%;display:grid;place-items:center;font-size:14px;color:#04140C;flex:none}
 #fform .chips button.on{background:var(--gc);color:#06101C;border-color:transparent}#fform .chips button:not(.on):not(.g){border-color:color-mix(in srgb,var(--gc) 0%,var(--line))}
 #fform .r button:first-child{background:var(--gc);color:#06101C}#fform .fg2{display:grid;gap:10px}
@@ -216,7 +216,7 @@ button.mt:after{content:"\203A";order:2;color:#55555A;font-size:24px;margin-left
 <script>
 // ---- State. All personal data lives ONLY in this device's localStorage; the code holds none. ----
 let K,S,REG,pend=null,hid=0,banner='',bnSeen='',bnT=0,tab='home',H=6,hm=null,hE=false,bE=false,eE=false,fStart=null,pv=false,selCat='',selFund='Salary',selType='K',eid=null,pinCb=null,cur;
-const VER='7.27';
+const VER='7.28';
 function payDay(){return (S&&S.pay)||1}
 function periodOf(dt,p){p=p||payDay();return dt.getFullYear()*12+dt.getMonth()-(dt.getDate()<p?1:0)}
 const tick=()=>{const n=periodOf(new Date());if(S&&S.early!=null&&S.early<=n)delete S.early;cur=S&&S.early!=null?S.early:n};tick();
@@ -530,9 +530,9 @@ function debtChart(s){const n=s.length,v=s.map(x=>rd(items(x.i).filter(c=>c.type
  const W=320,Hh=84,p=14,bw=n>6?14:26,mx=Math.max(1,...v),sc=(Hh-22)/mx,X=k=>p+bw/2+k*((W-2*p-bw)/Math.max(1,n-1)),fs=n>6?8:9,kf=t=>Math.abs(t)>=1000?(t/1000).toFixed(1)+'k':Math.round(t);
  return `<svg viewBox="0 0 ${W} ${Hh+22}" style="width:100%"><line x1=${p} x2=${W-p} y1=${Hh} y2=${Hh} style="stroke:var(--line)"/>${v.map((t,k)=>t>0?`<rect x=${X(k)-bw/2} y=${Hh-t*sc} width=${bw} height=${t*sc} rx=3 style="fill:var(--org);opacity:${s[k].i<cur?.55:1}"/><text x=${X(k)} y=${Hh-t*sc-4} font-size=${fs} text-anchor=middle style="fill:var(--ink)">${kf(t)}</text>`:'').join('')}${s.map((x,k)=>`<text x=${X(k)} y=${Hh+15} font-size=${n>6?9:11} text-anchor=middle style="fill:var(--mut)">${lbl(x.i).split(' ')[0]}</text>`).join('')}</svg>`}
 function debtPlan(s){return `<div class=card><h2>Instalments By Month</h2>${debtChart(s)}<small>Total instalments due each month.</small>${debtFreeLine()}<button onclick="addDebt()" style="width:100%;margin-top:10px">+ Add Incoming Debt</button></div>`}
-function bkGroups(L,v,ro,p,t,f){const G={},RB=t=='H'&&v==cur?new Map(debtBanks().map(x=>[x.b,x.rem])):null;L.forEach(c=>{const b=f(c);(G[b]=G[b]||[]).push(c)});
+function bkGroups(L,v,ro,p,t,f){const G={};L.forEach(c=>{const b=f(c);(G[b]=G[b]||[]).push(c)});
  const un=L.filter(c=>!p[c.id]).map(c=>cRow(c,v,ro,p,t)).join('');
- return un+Object.keys(G).sort((a,b)=>(!a)-(!b)||a.localeCompare(b)).filter(b=>G[b].some(c=>p[c.id])).map(b=>{const g=G[b],tot=fmt0(rd(g.reduce((a,c)=>a+c.amt,0))),info=t=='H'?g.length+' · '+(RB&&RB.has(b)?fmt0(RB.get(b))+' left':tot+' a month'):g.filter(c=>p[c.id]).length+'/'+g.length+' paid · '+tot;return `<h4 class=bkh><span>${esc(b||(t=='H'?'No bank set':'No group set'))}</span><small>${info}</small></h4>`+g.filter(c=>p[c.id]).map(c=>cRow(c,v,ro,p,t)).join('')}).join('')}
+ return un+Object.keys(G).sort((a,b)=>(!a)-(!b)||a.localeCompare(b)).filter(b=>G[b].some(c=>p[c.id])).map(b=>{const g=G[b],tot=fmt0(rd(g.reduce((a,c)=>a+c.amt,0))),info=t=='H'?g.length+' · '+tot+' a month':g.filter(c=>p[c.id]).length+'/'+g.length+' paid · '+tot;return `<h4 class=bkh><span>${esc(b||(t=='H'?'No bank set':'No group set'))}</span><small>${info}</small></h4>`+g.filter(c=>p[c.id]).map(c=>cRow(c,v,ro,p,t)).join('')}).join('')}
 function upc(){const u=S.cs.filter(c=>c.start>cur);return u.length?'<h3>Starting Later</h3>'+u.map(c=>`<div class=row><span class=nm><span>${esc(c.label)}</span><small>${GN[c.type]} · starts ${lbl(c.start)}</small></span><b>${fmt(c.amt)}</b><button onclick="ed('${c.id}')">Edit</button></div>`).join(''):''}
 function hist(){const ks=Object.keys(S.m).map(k=>{const[y,m]=k.split('-');return y*12+m-1}),lo=Math.max(Math.min(cur,...ks,...S.cs.map(c=>c.start)),cur-36);if(hm==null||hm<lo||hm>cur)hm=Math.max(lo,cur-1);
  const it=items(hm),m=Mg(hm),p=m.paid,R=left(hm);
@@ -790,7 +790,6 @@ const BIGLOAN=10000;
 function debtStats(sm){const m=Mg(cur),L=S.cs.filter(c=>c.type=='H'&&c.n>=2&&c.start+c.n-1>=cur&&(!sm||c.amt*c.n<=BIGLOAN));let tot=0,rem=0,end=cur,fr=0;
  L.forEach(c=>{const k=cur-c.start+1,left=c.start>cur?c.n:c.n-k+(m.paid[c.id]?0:1);tot+=c.amt*c.n;rem+=c.amt*left;fr+=c.amt;if(c.start+c.n-1>end)end=c.start+c.n-1});
  return{L,tot:rd(tot),rem:rd(rem),end,freed:rd(fr),pct:tot?Math.round((tot-rem)/tot*100):0}}
-function debtBanks(){const m=Mg(cur),B={};debtStats().L.forEach(c=>{const b=c.bk||'',k=cur-c.start+1,left=c.start>cur?c.n:c.n-k+(m.paid[c.id]?0:1),o=B[b]||(B[b]={b,tot:0,rem:0,mo:0,n:0,end:cur});o.tot+=c.amt*c.n;o.rem+=c.amt*left;o.mo+=c.amt;o.n++;o.end=Math.max(o.end,c.start+c.n-1)});return Object.values(B).map(o=>({...o,tot:rd(o.tot),rem:rd(o.rem),mo:rd(o.mo)})).sort((a,b)=>(!a.b)-(!b.b)||a.b.localeCompare(b.b))}
 function debtFreeLine(){const d=debtStats(1);return d.L.length&&d.rem>0?`<p style="margin:8px 0 0"><small>Last instalment: <b>${lbl(d.end)}</b>. Then ${fmt0(d.freed)} a month is freed up.</small></p>`:''}
 // forecast breakdown
 const dotc=x=>!x.has?'t0':x.net<0?'tr':x.net<.1*x.I?'ta':'tg';
