@@ -197,13 +197,34 @@ button.mt:first-child{border-top:0}.mi{width:38px;height:38px;border-radius:12px
 button.mt small{order:1;margin:0 0 0 auto;font-size:13px;color:var(--mut)}
 button.mt:after{content:"\203A";order:2;color:#55555A;font-size:24px;margin-left:8px}button.mt:not(:has(small)):after{margin-left:auto}
 .tk{display:none}
+/* v7.9 compact sheets */
+dialog{border-radius:24px;padding:16px 14px 14px;margin-top:calc(env(safe-area-inset-top) + 5vh);max-height:calc(100dvh - 5vh - env(safe-area-inset-top) - 20px)}
+dialog.top{margin-top:calc(env(safe-area-inset-top) + 5vh)}
+dialog h2{font-size:17px;margin:0 0 6px}
+dialog h2 small{font-size:11.5px}
+dialog label{font-size:11.5px;margin:10px 0 4px}
+dialog input,dialog select{height:44px;min-height:44px;border-radius:12px;font-size:16px;padding:0 12px}
+dialog .r{gap:8px;margin-top:12px!important}dialog .r>button{min-height:44px;font-size:15px}
+dialog .chips{gap:6px;margin-bottom:8px}dialog .chips button{min-height:34px;padding:0 12px;font-size:14px}
+dialog .bki.sm{width:38px;height:38px;margin-bottom:4px}dialog .bki.sm svg{width:19px;height:19px}
+dialog p{font-size:13px}dialog p small{font-size:12px}
+dialog .tbadge,dialog #fbadge{font-size:12.5px;padding:8px 10px;margin:0 0 8px}
+dialog .seg button{min-height:38px;font-size:14px}
+dialog .row{padding:8px 0;font-size:14px}
+dialog .row button{min-height:32px;font-size:13px}
+.bigamt{margin:0 0 6px}.bigamt b{font-size:38px}.bigamt span{font-size:16px}
+.cg{gap:5px;margin-bottom:8px}.cg button{padding:6px 2px 4px;gap:3px}.cg span{font-size:10.5px}
+.rec{margin-bottom:8px}.rec button{min-height:30px;font-size:12.5px}
+.dch{margin-bottom:6px}.dch button{min-height:30px;font-size:12.5px}
+.kpd{gap:5px}.kpd button{min-height:38px;font-size:18px;border-radius:12px}
+dialog .sfoot{bottom:-14px;padding-bottom:14px;margin-bottom:-14px}
 </style></head><body><div id="app"></div>
 <dialog id="dlg"><div id="dbody"></div></dialog>
 <input type="file" id="imp" accept=".json" hidden>
 <script>
 // ---- State. All personal data lives ONLY in this device's localStorage; the code holds none. ----
 let K,S,REG,pend=null,hid=0,banner='',tab='home',H=6,hm=null,hE=false,bE=false,eE=false,fStart=null,pv=false,selCat='',selFund='Salary',selType='K',eid=null,pinCb=null,cur;
-const VER='7.7';
+const VER='7.9';
 function payDay(){return (S&&S.pay)||1}
 function periodOf(dt,p){p=p||payDay();return dt.getFullYear()*12+dt.getMonth()-(dt.getDate()<p?1:0)}
 const tick=()=>{const n=periodOf(new Date());if(S&&S.early!=null&&S.early<=n)delete S.early;cur=S&&S.early!=null?S.early:n};tick();
@@ -343,7 +364,7 @@ let selSv='';
 function pickSv(c){c=(c||'').trim();if(!c)return;if(!S.sn.includes(c)){S.sn.push(c);save();svSheet(c);return}selSv=c;document.querySelectorAll('#sr button').forEach(b=>b.classList.toggle('on',b.textContent==c))}
 function svSheet(sel){selSv=sel||'';tick();sheet(`<h2>Add Savings <small>${rng(cur)||lbl2(cur)}</small></h2><div class=chips id=sr>${S.sn.map(c=>`<button class="${c==selSv?'on':''}" onclick="pickSv(this.textContent)">${esc(c)}</button>`).join('')}<button onclick="pickSv(prompt('New savings name'))">+ New</button><button class=g onclick="svMgr()">✎ Edit</button></div><input id=sa type=number inputmode=decimal placeholder="Amount (RM)"><div class=r style="margin-top:14px"><button onclick="addSv()">Add Savings</button><button class=g onclick="dlg.close()">Cancel</button></div>`);$('dlg').classList.add('top');setTimeout(()=>{const e=$('sa');e&&e.focus()},60)}
 function addSv(){const a=rd(+$('sa').value);if(!selSv)return alert('Select a savings type.');if(!okAmt(a))return alert('Enter a valid amount.');$('dlg').close();tick();const m=Mw(cur);(m.sv=m.sv||[]).push({n:selSv,a,...stamp(),t:localTime()});save();banner=`${esc(selSv)} ${fmt(a)} saved. Remaining: <b>${fmt(left(cur))}</b>`;r()}
-function delSv(k){Mw(cur).sv.splice(k,1);save();r()}
+function delSv(k){const a=Mw(cur).sv,e=a[k];if(!e)return;a.splice(k,1);save();r();toast('Savings entry deleted',()=>{if(!a.includes(e))a.splice(Math.min(k,a.length),0,e);save();r()})}
 function renSn(k,n){n=(n||'').trim();if(!n||S.sn.some((x,j)=>j!=k&&x.toLowerCase()==n.toLowerCase()))return false;const o=S.sn[k];S.sn[k]=n;Object.values(S.m).forEach(m=>(m.sv||[]).forEach(e=>{if(e.n==o)e.n=n}));save();return true}
 function delSn(k){S.sn.splice(k,1);save()}
 function svMgr(){sheet(`<h2>Edit Savings Types</h2>${S.sn.map((c,k)=>`<div class=row><span class=nm>${esc(c)}</span><button onclick="svRen(${k})">Rename</button><button onclick="svDel(${k})">Delete</button></div>`).join('')}<div class=r style="margin-top:14px"><button onclick="svAdd()">+ Add</button><button class=g onclick="svSheet()">Back</button></div>`)}
@@ -394,7 +415,7 @@ function sv(){const l=$('dc').value.trim(),a=rd(+$('da').value),t=selType,dd=Mat
  let total=null;if(t=='H'){if(dMode=='one')total=1;else{total=Math.round(+$('dt').value);if(!(total>=2&&total<=600))return alert('Enter total months (2 to 600), including the start month.')}}
  const old=eid&&S.cs.find(x=>x.id==eid),rec=putItem({id:eid,label:l,type:t,amt:a,start:+$('ds').value,total,noSav:!!(old&&old.type==='S'&&t!=='S')});if(dd)rec.dd=dd;else delete rec.dd;save();$('dlg').close();
  if(rec.type==='S'&&rec.auto&&t!=='S')banner=`${esc(l)} is tracked as Savings. <a style="color:#1B5FD1" onclick="unSav('${rec.id}')">Not Savings?</a>`;r()}
-function del(){if(confirm('Delete this bill from this month onward? Past months keep their history.')){S.cs=S.cs.filter(x=>x.id!=eid);save();$('dlg').close();r()}}
+function del(){if(confirm('Delete this bill from this month onward? Past months keep their history.')){const o=S.cs.find(x=>x.id==eid),k=S.cs.indexOf(o);S.cs=S.cs.filter(x=>x.id!=eid);save();$('dlg').close();r();if(o)toast('Bill deleted',()=>{if(!S.cs.includes(o))S.cs.splice(Math.min(k,S.cs.length),0,o);save();r()})}}
 function settle(){const c=S.cs.find(x=>x.id==eid);const v=prompt('Early settlement lump sum paid this month (RM). Enter 0 if none; this month\'s instalment is then the last.','0');if(v===null)return;const a=+v||0;
  if(a>0){c.n=Math.max(0,cur-c.start);Mw(cur).sp.push({...stamp(),t:localTime(),c:'Settlement',a,n:c.label})}else c.n=Math.max(1,cur-c.start+1);save();$('dlg').close();r()}
 // ---- Export (wife's sheet template) ----
@@ -597,7 +618,7 @@ function goalSheet(id){gEid=id||null;tick();const g=(S.goals||[]).find(x=>x.id==
 function goalSave(){const n=$('gn').value.trim().slice(0,60),t=rd(+$('gt').value),by=Math.round(+$('gby').value),sn=$('gsn').value,b=$('gb').value===''?0:rd(+$('gb').value);
  if(!n||!okAmt(t))return alert('Enter a goal name and a target amount.');if(!(Number.isFinite(b)&&b>=0))return alert('Already saved must be 0 or more.');
  const G=S.goals=S.goals||[],o=G.find(x=>x.id==gEid);if(o)Object.assign(o,{n,t,by,sn,b});else G.push({id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),n,t,by,sn,b,f:cur});save();$('dlg').close();r()}
-function goalDel(){if(!confirm('Delete this goal? Your savings are not affected.'))return;S.goals=(S.goals||[]).filter(x=>x.id!=gEid);if(!S.goals.length)delete S.goals;save();$('dlg').close();r()}
+function goalDel(){if(!confirm('Delete this goal? Your savings are not affected.'))return;const o=(S.goals||[]).find(x=>x.id==gEid),k=(S.goals||[]).indexOf(o);S.goals=(S.goals||[]).filter(x=>x.id!=gEid);if(!S.goals.length)delete S.goals;save();$('dlg').close();r();if(o)toast('Goal deleted',()=>{S.goals=S.goals||[];if(!S.goals.includes(o))S.goals.splice(Math.min(k,S.goals.length),0,o);save();r()})}
 // Spending tab views
 let spv='list',calSel=null;
 const spSeg=()=>`<div class=seg style="margin-bottom:12px">${[['list','Spending'],['cal','Calendar'],['ins','Insights']].map(([k,t])=>`<button class="${spv==k?'on':''}" onclick="spv='${k}';r()">${t}</button>`).join('')}</div>`;
