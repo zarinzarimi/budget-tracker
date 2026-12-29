@@ -65,7 +65,7 @@ button.g{background:var(--card);color:var(--ink);border:1px solid var(--line)}bu
 table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:7px 4px;text-align:right;border-top:1px solid var(--line)}th{color:var(--mut);font-weight:500}td:first-child,th:first-child{text-align:left}.sc{overflow-x:auto}.sm td,.sm th{font-size:12px}
 .warn,.ok,.tight{padding:11px 13px;border-radius:14px;margin:0 0 12px;font-size:14px}.card .warn,.card .ok,.card .tight{margin:8px 0}
 .warn{background:color-mix(in srgb,var(--neg) 14%,transparent)}.ok{background:color-mix(in srgb,var(--pos) 13%,transparent)}.tight{background:color-mix(in srgb,#F5C26B 16%,transparent)}
-.ban{position:sticky;top:8px;z-index:5;background:var(--ink);color:#000;border-radius:14px;padding:12px 14px;margin:6px 0 10px;display:flex;justify-content:space-between;gap:8px;box-shadow:0 8px 24px #0006}.ban button{background:none;color:#000;min-height:0;padding:0 6px}
+.ban{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:14px;right:14px;max-width:532px;margin:0 auto;z-index:30;background:rgba(245,245,247,.88);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);color:#000;border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;box-shadow:0 8px 24px #0007}.ban button{background:none;color:#000;min-height:0;padding:0 6px}
 nav{position:fixed;bottom:max(8px,calc(env(safe-area-inset-bottom) - 14px));left:50%;transform:translateX(-50%);width:min(calc(100% - 24px),540px);display:flex;z-index:9;padding:6px;border-radius:999px;border:1px solid #ffffff1c;background:rgba(14,15,19,.74);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 14px 34px #000c,inset 0 1px 0 #ffffff24}
 nav button{flex:1;height:62px;min-height:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:999px;background:none;color:#EDEEF2;font-size:11px;font-weight:500}
 nav button svg{width:26px;height:26px;fill:currentColor;stroke:currentColor;stroke-width:1.2;stroke-linejoin:round}
@@ -216,7 +216,7 @@ button.mt:after{content:"\203A";order:2;color:#55555A;font-size:24px;margin-left
 <script>
 // ---- State. All personal data lives ONLY in this device's localStorage; the code holds none. ----
 let K,S,REG,pend=null,hid=0,banner='',bnSeen='',bnT=0,tab='home',H=6,hm=null,hE=false,bE=false,eE=false,fStart=null,pv=false,selCat='',selFund='Salary',selType='K',eid=null,pinCb=null,cur;
-const VER='7.28';
+const VER='7.31';
 function payDay(){return (S&&S.pay)||1}
 function periodOf(dt,p){p=p||payDay();return dt.getFullYear()*12+dt.getMonth()-(dt.getDate()<p?1:0)}
 const tick=()=>{const n=periodOf(new Date());if(S&&S.early!=null&&S.early<=n)delete S.early;cur=S&&S.early!=null?S.early:n};tick();
@@ -826,7 +826,12 @@ function lockScreen(msg){pg('home');banner='';const p=pr(),h=new Date().getHours
 async function tryPin(v){const p=pr();(await hp(v,p.id))==p.pin?openApp():lockScreen('Wrong PIN')}
 function forgot(){if(confirm('Without the PIN the only way in is to erase this profile and all its data. Erase it?'))delProfile(REG.active)}
 function swProf(id){REG.active=id;saveReg();boot()}
-function addProf(){const n=(prompt('New profile name')||'').trim();if(!n)return;const id=uid('p');REG.list.push({id,name:n,pin:null});REG.active=id;saveReg();openApp()}
+function addProf(){sheet(`<h2>New Profile</h2><label>Name</label><input id=pn maxlength=30 placeholder="e.g. Worst Case"><label>Start from</label><select id=pf><option value="">Empty profile</option>${REG.list.map(x=>`<option value="${x.id}">Copy of ${esc(x.name)}</option>`).join('')}</select><p style="margin:8px 2px 0"><small>A copy brings the bills, debts, savings and categories. Income, spending and history are not copied.</small></p><div class="r sfoot" style="margin-top:14px"><button onclick="mkProf()">Create</button><button class=g onclick="dlg.close()">Cancel</button></div>`)}
+function mkProf(){const n=$('pn').value.trim().slice(0,30),sid=$('pf').value;if(!n)return alert('Enter a profile name');const id=uid('p');let d=null,cnt=0;
+ if(sid){try{d=sid==REG.active?JSON.parse(JSON.stringify(S)):JSON.parse(localStorage.getItem('bt_d_'+sid));if(!d||typeof d!='object')throw 0}catch(e){return alert('Could not read that profile.')}
+  ['m','goals','wl','ws','early'].forEach(k=>delete d[k]);d.cs=(Array.isArray(d.cs)?d.cs:[]).filter(c=>c&&(c.n==null||(c.n>=1&&c.start+c.n-1>=cur)));cnt=d.cs.length;
+  try{localStorage.setItem('bt_d_'+id,JSON.stringify(d))}catch(e){return alert('Not enough storage to create the profile.')}}
+ const src=sid&&REG.list.find(x=>x.id==sid);REG.list.push({id,name:n,pin:null,ic:src?((src.ic|0)+1)%4:0});REG.active=id;saveReg();if(sid)banner=`${esc(n)} created with ${cnt} bill${cnt==1?'':'s'} copied. Add a salary to start testing.`;$('dlg').close();openApp()}
 async function needPin(){const p=pr();if(!p.pin)return true;const v=await askPin('Enter PIN');return v!==null&&(await hp(v,p.id))==p.pin}
 async function setPin(){const p=pr();if(p.pin&&!await needPin())return;const a=await askPin('Enter New PIN');if(a===null)return;const b=await askPin('Confirm PIN');if(b===null)return;if(a!==b)return alert('PINs did not match');p.pin=await hp(a,p.id);saveReg();r()}
 async function removePin(){if(!await needPin())return;pr().pin=null;saveReg();r()}
