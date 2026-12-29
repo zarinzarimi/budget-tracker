@@ -197,27 +197,16 @@ button.mt:first-child{border-top:0}.mi{width:38px;height:38px;border-radius:12px
 button.mt small{order:1;margin:0 0 0 auto;font-size:13px;color:var(--mut)}
 button.mt:after{content:"\203A";order:2;color:#55555A;font-size:24px;margin-left:8px}button.mt:not(:has(small)):after{margin-left:auto}
 .tk{display:none}
-/* v7.9 compact sheets */
-dialog{border-radius:24px;padding:16px 14px 14px;margin-top:calc(env(safe-area-inset-top) + 5vh);max-height:calc(100dvh - 5vh - env(safe-area-inset-top) - 20px)}
-dialog.top{margin-top:calc(env(safe-area-inset-top) + 5vh)}
-dialog h2{font-size:17px;margin:0 0 6px}
-dialog h2 small{font-size:11.5px}
-dialog label{font-size:11.5px;margin:10px 0 4px}
-dialog input,dialog select{height:44px;min-height:44px;border-radius:12px;font-size:16px;padding:0 12px}
-dialog .r{gap:8px;margin-top:12px!important}dialog .r>button{min-height:44px;font-size:15px}
-dialog .chips{gap:6px;margin-bottom:8px}dialog .chips button{min-height:34px;padding:0 12px;font-size:14px}
-dialog .bki.sm{width:38px;height:38px;margin-bottom:4px}dialog .bki.sm svg{width:19px;height:19px}
-dialog p{font-size:13px}dialog p small{font-size:12px}
-dialog .tbadge,dialog #fbadge{font-size:12.5px;padding:8px 10px;margin:0 0 8px}
-dialog .seg button{min-height:38px;font-size:14px}
-dialog .row{padding:8px 0;font-size:14px}
-dialog .row button{min-height:32px;font-size:13px}
-.bigamt{margin:0 0 6px}.bigamt b{font-size:38px}.bigamt span{font-size:16px}
-.cg{gap:5px;margin-bottom:8px}.cg button{padding:6px 2px 4px;gap:3px}.cg span{font-size:10.5px}
-.rec{margin-bottom:8px}.rec button{min-height:30px;font-size:12.5px}
-.dch{margin-bottom:6px}.dch button{min-height:30px;font-size:12.5px}
-.kpd{gap:5px}.kpd button{min-height:38px;font-size:18px;border-radius:12px}
-dialog .sfoot{bottom:-14px;padding-bottom:14px;margin-bottom:-14px}
+/* v7.9: PIN screen A + framed, centred main figure */
+.lock{padding:env(safe-area-inset-top) 24px env(safe-area-inset-top)}
+.lk-ico{margin-bottom:30px}
+.lk-msg{color:var(--neg)}
+.lk-foot button{font-size:12px;color:#6B6F7A}
+.hero,.hero.ctr{text-align:center;position:relative;border:1px solid color-mix(in srgb,var(--ac) 38%,#ffffff22);border-radius:24px;padding:16px 14px 14px;margin:6px 0 14px;background:radial-gradient(120% 90% at 18% 0%,color-mix(in srgb,var(--ac) 34%,transparent),transparent 62%),radial-gradient(90% 80% at 100% 100%,color-mix(in srgb,var(--ac2) 20%,transparent),transparent 65%),linear-gradient(180deg,#0d0f13,#030304);box-shadow:0 22px 40px -12px #000,0 8px 0 -6px color-mix(in srgb,var(--ac) 10%,transparent),0 0 44px color-mix(in srgb,var(--ac) 18%,transparent),inset 0 1.5px 0 #ffffff33,inset 0 -26px 34px -16px #000c}
+.hero:before{content:'';position:absolute;left:14px;right:14px;top:0;height:1px;background:linear-gradient(90deg,transparent,#fff9,transparent)}
+.hero .big{font-size:clamp(32px,11vw,50px);margin:2px 0 8px;text-shadow:0 2px 18px color-mix(in srgb,var(--ac) 45%,transparent)}
+.hero small{display:block}
+.hero .bar,.hero.ctr .bar{margin-left:auto;margin-right:auto}
 </style></head><body><div id="app"></div>
 <dialog id="dlg"><div id="dbody"></div></dialog>
 <input type="file" id="imp" accept=".json" hidden>
@@ -827,8 +816,8 @@ function askPin(t){return new Promise(res=>{sheet(`<h2 style="justify-content:ce
 function boot(){$('dlg').open&&$('dlg').close();pr().pin?lockScreen():openApp()}
 function openApp(){K='bt_d_'+REG.active;load();try{applyPend()}catch(e){}r();try{qaOpen()}catch(e){}}
 function lockProfiles(){sheet(`<h2>Choose Profile</h2>${REG.list.map(x=>`<button class=g style="width:100%;margin:4px 0" onclick="dlg.close();swProf('${x.id}')">${esc(x.name)}${x.id==REG.active?' ✓':''}</button>`).join('')}`)}
-function lockScreen(msg){pg('home');banner='';const p=pr(),h=new Date().getHours(),g=h<12?'Good morning':h<18?'Good afternoon':'Good evening',multi=REG.list.length>1;
- $('app').innerHTML=`<div class=lock><div class=lk-ico><svg viewBox="0 0 64 64" width=44 height=44><rect x=15 y=8 width=34 height=22 rx=6 fill="#5CE8DD"/><rect x=10 y=17 width=44 height=22 rx=7 fill="#FF8FC0"/><path d="M6 31h16c4 0 5 6 10 6s6-6 10-6h16a2 2 0 0 1 2 2v17a7 7 0 0 1-7 7H11a7 7 0 0 1-7-7V33a2 2 0 0 1 2-2z" fill="#7C8CFF"/><path d="M32 41v10" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/></svg></div><h1>Budget Tracker</h1><p class=lk-sub>${g}</p><button class=lk-prof ${multi?'onclick="lockProfiles()"':'style="pointer-events:none"'}><i style="background:color-mix(in srgb,${avc(p)} 16%,#000);border:1px solid ${avc(p)}">${head(avc(p),15)}</i>${esc(p.name)}${multi?' <small>▾</small>':''}</button>${pinHTML(!!msg)}<div class=lk-msg>${msg?esc(msg):'Enter PIN'}</div><div class=lk-foot><button onclick="forgot()">Forgot PIN?</button></div></div>`;pinCb=tryPin}
+function lockScreen(msg){pg('home');banner='';const p=pr(),multi=REG.list.length>1;
+ $('app').innerHTML=`<div class=lock><div class=lk-ico><svg viewBox="0 0 64 64" width=44 height=44><rect x=15 y=8 width=34 height=22 rx=6 fill="#5CE8DD"/><rect x=10 y=17 width=44 height=22 rx=7 fill="#FF8FC0"/><path d="M6 31h16c4 0 5 6 10 6s6-6 10-6h16a2 2 0 0 1 2 2v17a7 7 0 0 1-7 7H11a7 7 0 0 1-7-7V33a2 2 0 0 1 2-2z" fill="#7C8CFF"/><path d="M32 41v10" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/></svg></div>${multi?`<button class=lk-prof onclick="lockProfiles()"><i style="background:color-mix(in srgb,${avc(p)} 16%,#000);border:1px solid ${avc(p)}">${head(avc(p),15)}</i>${esc(p.name)} <small>▾</small></button>`:''}${pinHTML(!!msg)}${msg?`<div class=lk-msg>${esc(msg)}</div>`:''}<div class=lk-foot><button onclick="forgot()">Forgot PIN?</button></div></div>`;pinCb=tryPin}
 async function tryPin(v){const p=pr();(await hp(v,p.id))==p.pin?openApp():lockScreen('Wrong PIN')}
 function forgot(){if(confirm('Without the PIN the only way in is to erase this profile and all its data. Erase it?'))delProfile(REG.active)}
 function swProf(id){REG.active=id;saveReg();boot()}
