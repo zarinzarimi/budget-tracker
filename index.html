@@ -214,7 +214,7 @@ button.mt:after{content:"\203A";order:2;color:#55555A;font-size:24px;margin-left
 <script>
 // ---- State. All personal data lives ONLY in this device's localStorage; the code holds none. ----
 let K,S,REG,pend=null,hid=0,banner='',bnSeen='',bnT=0,tab='home',H=6,hm=null,hE=false,bE=false,eE=false,fStart=null,pv=false,selCat='',selFund='Salary',selType='K',eid=null,pinCb=null,cur;
-const VER='7.23';
+const VER='7.24';
 function payDay(){return (S&&S.pay)||1}
 function periodOf(dt,p){p=p||payDay();return dt.getFullYear()*12+dt.getMonth()-(dt.getDate()<p?1:0)}
 const tick=()=>{const n=periodOf(new Date());if(S&&S.early!=null&&S.early<=n)delete S.early;cur=S&&S.early!=null?S.early:n};tick();
@@ -687,7 +687,7 @@ function review(){const I=Math.max(inc(cur),salEst(cur)),B=S.bud||{},o=catTot(cu
   const nd=comN(cur)/I;if(nd>=.7)F.push(['warn',`<b>Bills and instalments take ${pc(nd)}% of your income.</b> That leaves very little for saving or surprises.`]);else if(nd>=.5)F.push(['tight',`Bills and instalments take ${pc(nd)}% of income. A common guide is 50% needs, 30% wants, 20% savings.`])}
  const nb=comN(cur);if(nb>0){let tot=0;for(let i=flo();i<=cur;i++)tot+=savTot(i);tot=rd(tot);
   F.push(['ok',tot>=6*nb?`You have logged ${fmt0(tot)} in savings, above 6 months of bills (${fmt0(6*nb)}). Once your emergency fund is safe, consider putting the extra to work in low-cost investments.`:`Emergency fund goal: ${fmt0(3*nb)} (3 months of bills) up to ${fmt0(6*nb)} (6 months). Savings logged here so far: ${fmt0(tot)}.`])}
- const dd=debtStats();
+ const dd=debtStats(1);
  if(dd.L.length&&dd.rem>0){F.push(['ok',`Your last instalment ends in ${lbl(dd.end)}. Plan now to move the ${fmt0(dd.freed)} a month it frees up into savings, not spending.`])}
  else if(S.cs.some(c=>c.type=='H'&&c.n>=2&&c.start+c.n-1<cur))F.push(['ok','You have no instalments now. Keep paying yourself the old instalment money: build your emergency fund first, then save or invest it.']);
  const wf=rd(Mg(cur).ex.filter(x=>x.n!='Salary'&&x.n!='Claim').reduce((a,x)=>a+x.a,0));if(wf>0)F.push(['ok',`You added ${fmt0(wf)} of extra income. A good rule is to save at least half of any bonus.`]);
@@ -781,11 +781,12 @@ const dueDot=()=>dueList().some(x=>x.n<=3);
 function dueCard(){const L=dueList();if(!L.length){const u=items(cur).some(c=>!Mg(cur).paid[c.id]&&c.type!='S');return u&&!items(cur).some(c=>c.dd)?`<div class="card hint"><small>Add a due day to a bill (Edit) to get reminders here.</small></div>`:''}
  return `<div class=card><h2>Due Soon</h2>${L.slice(0,3).map(({c,n})=>`<div class="due${n<0?' od':n<=3?' soon':''}"><span class=nm><span>${esc(c.label)}</span><small>${n<0?'Overdue '+(-n)+' day'+(n<-1?'s':''):n==0?'Due today':n==1?'Due tomorrow':'Due in '+n+' days'} · ${ordN(c.dd)}</small></span><b>${fmt0(c.amt)}</b><button onclick="payNow('${c.id}',this)">Paid</button></div>`).join('')}${L.length>3?`<p style="margin:6px 0 0"><small>${L.length-3} more with a due day below.</small></p>`:''}</div>`}
 function payNow(id,el){el.classList.add('chk');el.textContent='✓';setTimeout(()=>tg(id,cur),420)}
-function debtStats(){const m=Mg(cur),L=S.cs.filter(c=>c.type=='H'&&c.n>=2&&c.start+c.n-1>=cur);let tot=0,rem=0,end=cur,fr=0;
+const BIGLOAN=10000;
+function debtStats(sm){const m=Mg(cur),L=S.cs.filter(c=>c.type=='H'&&c.n>=2&&c.start+c.n-1>=cur&&(!sm||c.amt*c.n<=BIGLOAN));let tot=0,rem=0,end=cur,fr=0;
  L.forEach(c=>{const k=cur-c.start+1,left=c.start>cur?c.n:c.n-k+(m.paid[c.id]?0:1);tot+=c.amt*c.n;rem+=c.amt*left;fr+=c.amt;if(c.start+c.n-1>end)end=c.start+c.n-1});
  return{L,tot:rd(tot),rem:rd(rem),end,freed:rd(fr),pct:tot?Math.round((tot-rem)/tot*100):0}}
 function debtBanks(){const m=Mg(cur),B={};debtStats().L.forEach(c=>{const b=c.bk||'',k=cur-c.start+1,left=c.start>cur?c.n:c.n-k+(m.paid[c.id]?0:1),o=B[b]||(B[b]={b,tot:0,rem:0,mo:0,n:0,end:cur});o.tot+=c.amt*c.n;o.rem+=c.amt*left;o.mo+=c.amt;o.n++;o.end=Math.max(o.end,c.start+c.n-1)});return Object.values(B).map(o=>({...o,tot:rd(o.tot),rem:rd(o.rem),mo:rd(o.mo)})).sort((a,b)=>(!a.b)-(!b.b)||a.b.localeCompare(b.b))}
-function debtFreeLine(){const d=debtStats();return d.L.length&&d.rem>0?`<p style="margin:8px 0 0"><small>Last instalment: <b>${lbl(d.end)}</b>. Then ${fmt0(d.freed)} a month is freed up.</small></p>`:''}
+function debtFreeLine(){const d=debtStats(1);return d.L.length&&d.rem>0?`<p style="margin:8px 0 0"><small>Last instalment: <b>${lbl(d.end)}</b>. Then ${fmt0(d.freed)} a month is freed up.</small></p>`:''}
 // forecast breakdown
 const dotc=x=>!x.has?'t0':x.net<0?'tr':x.net<.1*x.I?'ta':'tg';
 function mSheet(i){const x=proj(1,i)[0],L=items(i),sm=t=>rd(L.filter(c=>c.type==t).reduce((a,c)=>a+c.amt,0)),ln=(a,b,c)=>`<div class=row style="padding:8px 0"><span class=nm>${a}</span><b class="${c||''}">${b}</b></div>`;tick();
